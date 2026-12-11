@@ -22,7 +22,7 @@ LOOKAHEAD_MS = 3.0
 RELEASE_VELOCE_MS = 40.0    # dopo un picco isolato
 RELEASE_LENTO_MS = 350.0    # sulle parti forti continue
 MEDIA_LENTA_MS = 60.0       # finestra che distingue picchi isolati da parti continue
-BLOCCO = 32                 # campioni per passo del release
+BLOCCO = 64                 # campioni per passo del release
 CLIP_DB = 2.0               # dB che il clipper può togliere alle punte
 GINOCCHIO_DB = 1.0          # il clipper comincia ad agire 1 dB sotto il tetto
 MAX_SCHIACCIO = 3.0         # "non schiacciare": limiter al massimo 3 dB nei punti forti
@@ -37,18 +37,27 @@ def misura_lufs(audio, sr):
     return float(v) if np.isfinite(v) else None
 
 
-def picchi_veri(audio):
-    """Per ogni campione, il picco (tra i canali) con sovracampionamento 4x."""
+def picchi_veri(audio, soglia=None):
+    """Per ogni campione, il picco (tra i canali) con sovracampionamento 4x.
+
+    Con `soglia`, i tratti con campioni sotto metà soglia (-6 dB) usano il
+    picco del campione: lì i picchi tra i campioni non possono arrivare alla
+    soglia, e si risparmia tempo."""
     from scipy.signal import resample_poly
     audio = np.asarray(audio, dtype=np.float32)
     if audio.ndim == 1:
         audio = audio[:, None]
     n = len(audio)
     out = np.zeros(n, dtype=np.float32)
-    passo, bordo = 1 << 18, 64
+    passo, bordo = 1 << 15, 64
     for c in range(audio.shape[1]):
         x = audio[:, c]
         for a in range(0, n, passo):
+            if soglia is not None:
+                tratto = np.abs(x[a:a + passo])
+                if float(tratto.max(initial=0.0)) < 0.5 * soglia:
+                    np.maximum(out[a:a + len(tratto)], tratto, out=out[a:a + len(tratto)])
+                    continue
             pa = max(0, a - bordo)
             pb = min(n, a + passo + bordo)
             up = resample_poly(x[pa:pb].astype(np.float64), SOVRACAMPIONAMENTO, 1)
@@ -62,8 +71,8 @@ def picchi_veri(audio):
     return out
 
 
-def true_peak_db(audio):
-    p = float(np.max(picchi_veri(audio))) if len(audio) else 0.0
+def true_peak_db(audio, soglia=None):
+    p = float(np.max(picchi_veri(audio, soglia))) if len(audio) else 0.0
     return 20 * np.log10(max(p, 1e-12))
 
 
@@ -154,26 +163,23 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
         guadagno_db = lufs_voluto - lufs_attuale
 
     picchi_orig = picchi_veri(audio)
-    out = audio
+    usa_clipper = False
+    g1 = np.ones(len(audio))
     riduzione = tipica = abbassato = 0.0
+    # 1) si decide il guadagno: limiter principale (fino a CLIP_DB sopra il tetto
+    #    se c'è il clipper), senza ricampionare a ogni giro
     for _ in range(6):
         g_lin = 10 ** (guadagno_db / 20.0)
         picchi = picchi_orig * g_lin
-        x = audio if g_lin == 1.0 else (audio * np.float32(g_lin)).astype(np.float32)
-        if clipper and float(np.max(picchi)) > tetto:
-            # 1) limiter fino a CLIP_DB sopra il tetto  2) clipper  3) sicurezza
-            g1 = _guadagno_limiter(picchi, tetto * 10 ** (CLIP_DB / 20.0), sr)
-            x = _clipper(x * g1[:, None], tetto).astype(np.float32)
-            g3 = _guadagno_limiter(picchi_veri(x), tetto, sr)
-            g = g3
-            g_tot = g1 * g3
-        else:
-            g = _guadagno_limiter(picchi, tetto, sr)
-            g_tot = g
-        rid = -20 * np.log10(np.maximum(g_tot, 1e-12))
+        usa_clipper = clipper and float(np.max(picchi)) > tetto
+        soglia1 = tetto * 10 ** (CLIP_DB / 20.0) if usa_clipper else tetto
+        g1 = _guadagno_limiter(picchi, soglia1, sr)
+        rid = -20 * np.log10(np.maximum(g1, 1e-12))
+        if usa_clipper:
+            # il clipper toglie fino a CLIP_DB in più alle punte
+            rid = rid + np.clip(20 * np.log10(np.maximum(picchi * g1, 1e-12) / tetto), 0.0, CLIP_DB)
         riduzione = float(np.max(rid))
         tipica = float(np.percentile(rid, 99))
-        out = (x * g[:, None]).astype(np.float32)
         if lufs_voluto is None:
             break
         if non_schiacciare and tipica > MAX_SCHIACCIO + 0.1:
@@ -183,7 +189,7 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
             continue
         if not correggi:
             break
-        ottenuto = misura_lufs(out, sr)
+        ottenuto = misura_lufs(audio * (g1 * g_lin)[:, None], sr)
         # con molta limitazione il LUFS esce più basso: si corregge (max +3 dB)
         if ottenuto is None or abs(ottenuto - lufs_voluto) < 0.2:
             break
@@ -192,8 +198,30 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
             break  # già abbassato per non schiacciare: non si rialza
         guadagno_db += correzione
 
+    # 2) si applica: guadagno, clipper morbido e limiter di sicurezza
+    def _applica(guadagno_db, g1):
+        g_lin = 10 ** (guadagno_db / 20.0)
+        if not usa_clipper:
+            if g_lin == 1.0 and np.all(g1 >= 1.0):
+                return audio, g1
+            return (audio * (g1 * g_lin)[:, None]).astype(np.float32), g1
+        x = _clipper(audio * (g1 * g_lin)[:, None], tetto).astype(np.float32)
+        g3 = _guadagno_limiter(picchi_veri(x, tetto), tetto, sr)
+        return (x * g3[:, None]).astype(np.float32), g1 * g3
+
+    out, g_tot = _applica(guadagno_db, g1)
+    if usa_clipper and lufs_voluto is not None and correggi and abbassato == 0:
+        # il clipper abbassa un poco il volume: un ultimo ritocco se serve
+        ottenuto = misura_lufs(out, sr)
+        if ottenuto is not None and abs(ottenuto - lufs_voluto) > 0.2:
+            guadagno_db += float(np.clip(lufs_voluto - ottenuto, -2.0, 2.0))
+            g1 = _guadagno_limiter(picchi_orig * 10 ** (guadagno_db / 20.0),
+                                   tetto * 10 ** (CLIP_DB / 20.0), sr)
+            out, g_tot = _applica(guadagno_db, g1)
+    riduzione = max(riduzione, float(-20 * np.log10(max(float(np.min(g_tot)), 1e-12))))
+
     # controllo finale: il guadagno variabile può spostare di poco i picchi veri
-    tp = true_peak_db(out)
+    tp = true_peak_db(out, tetto)
     if tp > tetto_db + 0.02:
         out = (out * np.float32(10 ** ((tetto_db - tp - 0.02) / 20.0))).astype(np.float32)
         tp = true_peak_db(out)
