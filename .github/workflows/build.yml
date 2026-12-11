@@ -76,7 +76,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer \
             --icon assets/icona/icona.ico \
             --paths src $(for m in $MODULI_APP; do echo --hidden-import $m; done) \
-            --hidden-import scipy.interpolate --hidden-import scipy.ndimage --hidden-import sounddevice \
+            --hidden-import scipy.interpolate --hidden-import scipy.ndimage --hidden-import sounddevice --hidden-import certifi \
             $(for m in $ESCLUSI; do echo --exclude-module $m; done) \
             --add-binary "bin/ffmpeg.exe;." base/avvio.py
           python .github/scripts/alleggerisci.py dist/AudioOptimizer
@@ -179,7 +179,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer \
             --osx-bundle-identifier it.audiolab.audiooptimizer --icon assets/icona/icona.icns \
             --paths src $(for m in $MODULI_APP; do echo --hidden-import $m; done) \
-            --hidden-import scipy.interpolate --hidden-import scipy.ndimage --hidden-import sounddevice \
+            --hidden-import scipy.interpolate --hidden-import scipy.ndimage --hidden-import sounddevice --hidden-import certifi \
             $(for m in $ESCLUSI; do echo --exclude-module $m; done) \
             --add-binary "bin/ffmpeg:." base/avvio.py
           python .github/scripts/alleggerisci.py dist/AudioOptimizer.app

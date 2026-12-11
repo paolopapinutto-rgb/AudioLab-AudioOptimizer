@@ -4,3 +4,4 @@ scipy
 pyloudnorm
 imageio-ffmpeg
 sounddevice
+certifi
