@@ -53,3 +53,21 @@ def test_senza_riferimento_solo_protezione():
     out, info = catena.elabora(piatto, SR, None, p_fil, catena.impostazioni())
     assert not info["eq"]
     assert abs(info["guadagno_db"]) < 1e-9
+
+
+def test_catena_completa_con_stereo_e_calore():
+    rif, piatto = _coppia()
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(piatto, SR)
+    imp = catena.impostazioni(eq_quantita=0.7, stereo_quantita=1.0, bassi_mono=True,
+                              calore_quantita=0.3, calore_carattere="valvola")
+    out, info = catena.elabora(piatto, SR, p_rif, p_fil, imp)
+    assert info["eq"] and info["stereo"] and info["calore"]
+    assert abs(info["lufs"] - p_rif["lufs"]) < 0.5
+    assert info["true_peak_db"] <= -1.0 + 0.05
+    # l'anteprima di un estratto ha lo stesso livello del file salvato
+    pezzo, inizio = catena.estratto(piatto, SR, 5.0, 8.0)
+    ant, _ = catena.elabora_anteprima(pezzo, SR, p_rif, p_fil, imp)
+    a = int(inizio * SR)
+    rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x.astype(np.float64) ** 2)))
+    assert abs(rms(ant) - rms(out[a:a + len(ant)])) < 0.7

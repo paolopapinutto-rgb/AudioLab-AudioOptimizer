@@ -57,6 +57,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.5 - volume (LUFS del riferimento o scelto) e limiter true peak
 - 0.6 - base 2 (più leggera, icona, audio) e ascolto A/B di un estratto di 30 secondi
 - 0.7 - ampiezza stereo per bande verso il riferimento, bassi in mono
+- 0.8 - calore (saturazione nastro o valvola ed enfasi medio-bassi)
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analisi  # noqa: E402
 import ascolto  # noqa: E402
 import audio_io  # noqa: E402
+import calore  # noqa: E402
 import catena  # noqa: E402
 import stereo  # noqa: E402
 import eq_match  # noqa: E402
@@ -26,7 +27,7 @@ import tema  # noqa: E402
 from grafico import BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.7"
+VERSIONE = "0.8"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -367,6 +368,32 @@ class Finestra(QMainWindow):
         imp.addWidget(_separatore())
         imp.addSpacing(4)
 
+        # Calore
+        imp.addWidget(_label("Calore", "sezione"))
+        imp.addWidget(_label("QUANTITÀ", "etichetta"))
+        self.cursore_calore = QSlider(Qt.Horizontal)
+        self.cursore_calore.setRange(0, 100)
+        self.cursore_calore.setValue(int(catena.PREDEFINITE["calore_quantita"] * 100))
+        self.lbl_calore = _label("%d%%" % self.cursore_calore.value(), "percentuale")
+        self.lbl_calore.setMinimumWidth(76)
+        self.lbl_calore.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        rc = QHBoxLayout()
+        rc.addWidget(self.cursore_calore, 1)
+        rc.addWidget(self.lbl_calore)
+        imp.addLayout(rc)
+        imp.addWidget(_label("CARATTERE", "etichetta"))
+        self.gruppo_calore, segc = _segmenti(self, [
+            ("nastro", calore.CARATTERI["nastro"], "Saturazione morbida da nastro: armoniche dispari, alti più dolci"),
+            ("valvola", calore.CARATTERI["valvola"], "Saturazione da valvola: armoniche pari, suono più pieno"),
+        ], catena.PREDEFINITE["calore_carattere"])
+        imp.addLayout(segc)
+        imp.addWidget(_label("Aggiunge armoniche e un leggero rialzo dei medio-bassi. "
+                             "Dal 10 al 30% di solito basta.", "etichetta", True))
+
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
+
         # Volume
         imp.addWidget(_label("Volume e limiter", "sezione"))
         imp.addWidget(_label("VOLUME D'USCITA", "etichetta"))
@@ -495,6 +522,9 @@ class Finestra(QMainWindow):
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
+        self.cursore_calore.valueChanged.connect(
+            lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
+        self.gruppo_calore.buttonClicked.connect(lambda _b: self._programma_b())
         self.chk_bassi_mono.toggled.connect(lambda _c: self._aggiorna_stereo())
         self.btn_play.toggled.connect(self._play)
         self.gruppo_ab.buttonClicked.connect(lambda b: self.lettore.scegli(b.property("chiave")))
@@ -648,6 +678,8 @@ class Finestra(QMainWindow):
             eq_dettaglio=self._dettaglio(),
             stereo_quantita=self.cursore_stereo.value() / 100.0,
             bassi_mono=self.chk_bassi_mono.isChecked(),
+            calore_quantita=self.cursore_calore.value() / 100.0,
+            calore_carattere=_scelta(self.gruppo_calore, "nastro"),
             volume=_scelta(self.gruppo_volume, "riferimento"),
             lufs_scelto=self.spin_lufs.value(),
             tetto_db=self.combo_tetto.currentData(),
