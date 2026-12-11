@@ -23,7 +23,7 @@ import tema  # noqa: E402
 from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.4"
+VERSIONE = "0.4.1"
 BASE_MINIMA = 1  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -152,7 +152,7 @@ class Finestra(QMainWindow):
         centro.setObjectName("radice")
         centro.setLayout(layout)
         self.setCentralWidget(centro)
-        self._libero("Inizia analizzando un brano di riferimento, o apri un profilo salvato.")
+        self._libero("Benvenuto! Inizia analizzando un brano di riferimento, o apri un profilo salvato.")
 
     # ------------------------------------------------------------------
     # scheda Riferimento
