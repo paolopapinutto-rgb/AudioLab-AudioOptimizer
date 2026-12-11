@@ -7,16 +7,17 @@ Scheda Elabora: apre un file piatto, applica l'EQ match verso il profilo e lo sa
 import os
 import sys
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
+    QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
     QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
     QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analisi  # noqa: E402
+import ascolto  # noqa: E402
 import audio_io  # noqa: E402
 import catena  # noqa: E402
 import eq_match  # noqa: E402
@@ -24,8 +25,8 @@ import tema  # noqa: E402
 from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.5"
-BASE_MINIMA = 1  # versione minima della base (exe) necessaria a questo codice
+VERSIONE = "0.6"
+BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
 class _Segnali(QObject):
@@ -155,6 +156,22 @@ class Finestra(QMainWindow):
         self.profilo_file = None
         self.pool = QThreadPool.globalInstance()
         self.lavoro = None  # lavoro in corso: tenuto finché non è finito
+        self.lettore = ascolto.Lettore()
+        self.inizio_estratto = 0.0
+        self.lufs_a = None
+        self.gettone_b = 0
+        self.lavoro_b = None
+        self.timer_b = QTimer(self)
+        self.timer_b.setSingleShot(True)
+        self.timer_b.setInterval(400)
+        self.timer_b.timeout.connect(self._prepara_b)
+        self.timer_estratto = QTimer(self)
+        self.timer_estratto.setSingleShot(True)
+        self.timer_estratto.setInterval(300)
+        self.timer_estratto.timeout.connect(self._nuovo_estratto)
+        self.timer_tempo = QTimer(self)
+        self.timer_tempo.setInterval(100)
+        self.timer_tempo.timeout.connect(self._aggiorna_tempo)
 
         # intestazione
         titoli = QVBoxLayout()
@@ -371,19 +388,57 @@ class Finestra(QMainWindow):
             self.combo_formato.addItem(audio_io.FORMATI[k][0], k)
         self.btn_salva = QPushButton("Elabora e salva…")
         self.btn_salva.setObjectName("primario")
-        barra = QHBoxLayout()
-        barra.addWidget(_label("FORMATO", "etichetta"))
-        barra.addWidget(self.combo_formato)
-        barra.addStretch(1)
-        barra.addWidget(self.btn_salva)
-        basso = _scheda(barra)
+        sv = QVBoxLayout()
+        sv.setSpacing(6)
+        sv.addWidget(_label("FORMATO DEL FILE", "etichetta"))
+        sv.addWidget(self.combo_formato)
+        sv.addWidget(self.btn_salva)
+        salva = _scheda(sv)
+        salva.setFixedWidth(340)
+
+        # ascolto A/B
+        self.btn_play = QPushButton("▶  Ascolta")
+        self.btn_play.setObjectName("play")
+        self.btn_play.setCheckable(True)
+        self.btn_play.setMinimumWidth(140)
+        self.gruppo_ab, seg_ab = _segmenti(self, [
+            ("A", "A  Originale", "Il file com'è adesso"),
+            ("B", "B  Risultato", "Il file con le impostazioni attuali"),
+        ], "B")
+        self.lbl_tempo = _label("0:00 / 0:30", "tempo")
+        self.chk_stesso_volume = QCheckBox("Stesso volume")
+        self.chk_stesso_volume.setToolTip("Confronta A e B allo stesso volume, per giudicare solo il suono")
+        self.cursore_estratto = QSlider(Qt.Horizontal)
+        self.cursore_estratto.setRange(0, 0)
+        self.lbl_estratto = _label("", "etichetta")
+        r1 = QHBoxLayout()
+        r1.setSpacing(12)
+        r1.addWidget(self.btn_play)
+        r1.addLayout(seg_ab)
+        r1.addWidget(self.lbl_tempo)
+        r1.addStretch(1)
+        r1.addWidget(self.chk_stesso_volume)
+        r2 = QHBoxLayout()
+        r2.addWidget(_label("ESTRATTO DI 30 S DA", "etichetta"))
+        r2.addWidget(self.cursore_estratto, 1)
+        r2.addWidget(self.lbl_estratto)
+        av = QVBoxLayout()
+        av.setSpacing(8)
+        av.addLayout(r1)
+        av.addLayout(r2)
+        ascolta = _scheda(av)
+
+        basso = QHBoxLayout()
+        basso.setSpacing(12)
+        basso.addWidget(ascolta, 1)
+        basso.addWidget(salva)
 
         lay = QVBoxLayout()
         lay.setContentsMargins(0, 10, 0, 0)
         lay.setSpacing(12)
         lay.addWidget(alto)
         lay.addLayout(centro, 1)
-        lay.addWidget(basso)
+        lay.addLayout(basso)
         w = QWidget()
         w.setLayout(lay)
 
@@ -394,6 +449,11 @@ class Finestra(QMainWindow):
         self.gruppo_volume.buttonClicked.connect(lambda _b: self._aggiorna_volume())
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
+        self.btn_play.toggled.connect(self._play)
+        self.gruppo_ab.buttonClicked.connect(lambda b: self.lettore.scegli(b.property("chiave")))
+        self.chk_stesso_volume.toggled.connect(lambda _c: self._aggiorna_guadagni())
+        self.cursore_estratto.valueChanged.connect(self._estratto_mosso)
+        self._abilita_ascolto()
         return w
 
     # ------------------------------------------------------------------
@@ -550,6 +610,7 @@ class Finestra(QMainWindow):
                 b.setToolTip("Stesso LUFS del brano di riferimento" if ha_rif else
                              "Serve un riferimento: finché manca, il volume resta invariato")
         self.spin_lufs.setEnabled(imp["volume"] == "scelto")
+        self._programma_b()
         obiettivo = catena.lufs_obiettivo(imp, self.profilo)
         if obiettivo is None:
             att = self.profilo_file.get("lufs") if self.profilo_file else None
@@ -583,6 +644,7 @@ class Finestra(QMainWindow):
         self._aggiorna_volume()
 
     def _aggiorna_anteprima(self):
+        self._programma_b()
         c = tema.colori()
         if self.profilo_file is None:
             self.grafico_el.svuota()
@@ -604,12 +666,119 @@ class Finestra(QMainWindow):
         ])
         self.grafico_corr.imposta(f, list(d))
 
+    # ------------------------------------------------------------------
+    # ascolto A/B
+    def _abilita_ascolto(self):
+        c_e = self.audio is not None
+        for w in [self.btn_play, self.cursore_estratto, self.chk_stesso_volume] + \
+                list(self.gruppo_ab.buttons()):
+            w.setEnabled(c_e)
+
+    def _estratto_mosso(self, v):
+        self.lbl_estratto.setText(_durata(v)[:-2])
+        self.timer_estratto.start()
+
+    def _nuovo_estratto(self):
+        if self.audio is None:
+            return
+        pezzo, self.inizio_estratto = catena.estratto(
+            self.audio, self.frequenza, self.cursore_estratto.value())
+        self.lbl_estratto.setText(_durata(self.inizio_estratto)[:-2])
+        import loudness
+        self.lufs_a = loudness.misura_lufs(pezzo, self.frequenza)
+        self.lettore.svuota("B")
+        self.lettore.carica(self.frequenza, a=pezzo)
+        self._aggiorna_tempo()
+        self._programma_b(subito=True)
+
+    def _programma_b(self, subito=False):
+        if self.audio is None:
+            return
+        self._segna_b(False)
+        if subito:
+            self.timer_b.stop()
+            self._prepara_b()
+        else:
+            self.timer_b.start()
+
+    def _segna_b(self, pronto):
+        for b in self.gruppo_ab.buttons():
+            b.setMinimumWidth(118)
+            if b.property("chiave") == "B":
+                b.setText("B  Risultato" if pronto else "B  Preparo…")
+
+    def _prepara_b(self):
+        if self.audio is None:
+            return
+        self.gettone_b += 1
+        gettone = self.gettone_b
+        pezzo, _ = catena.estratto(self.audio, self.frequenza, self.inizio_estratto)
+        lavoro = Lavoro(self._calcola_b, gettone, pezzo, self.frequenza, self.profilo,
+                        self.profilo_file, self._impostazioni())
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.finito.connect(self._b_pronto)
+        lavoro.segnali.errore.connect(lambda m: self.lbl_stato.setText("Anteprima non riuscita: " + m))
+        self.lavoro_b = lavoro
+        self.pool.start(lavoro)
+
+    @staticmethod
+    def _calcola_b(gettone, pezzo, sr, profilo, profilo_file, imp):
+        import loudness
+        out, _ = catena.elabora_anteprima(pezzo, sr, profilo, profilo_file, imp)
+        return gettone, out, loudness.misura_lufs(out, sr)
+
+    def _b_pronto(self, risultato):
+        gettone, out, lufs_b = risultato
+        if gettone != self.gettone_b:
+            return  # nel frattempo sono cambiate le impostazioni
+        self.lufs_b = lufs_b
+        self.lettore.carica(self.frequenza, b=out)
+        self._aggiorna_guadagni()
+        self._segna_b(True)
+
+    def _aggiorna_guadagni(self):
+        ga = gb = 1.0
+        if self.chk_stesso_volume.isChecked() and self.lufs_a is not None \
+                and getattr(self, "lufs_b", None) is not None:
+            diff = self.lufs_b - self.lufs_a
+            if diff > 0:
+                gb = 10 ** (-diff / 20)   # si abbassa il più forte
+            else:
+                ga = 10 ** (diff / 20)
+        self.lettore.imposta_guadagni(ga, gb)
+
+    def _play(self, acceso):
+        if acceso:
+            try:
+                self.lettore.avvia()
+            except ascolto.ErroreAscolto as e:
+                self.btn_play.setChecked(False)
+                QMessageBox.critical(self, NOME_APP, str(e))
+                return
+            self.btn_play.setText("❚❚  Pausa")
+            self.timer_tempo.start()
+        else:
+            self.lettore.pausa()
+            self.btn_play.setText("▶  Ascolta")
+            self.timer_tempo.stop()
+        self._aggiorna_tempo()
+
+    def _aggiorna_tempo(self):
+        self.lbl_tempo.setText("%s / %s" % (
+            _durata(self.inizio_estratto + self.lettore.secondi())[:-2],
+            _durata(self.inizio_estratto + self.lettore.durata())[:-2]))
+
+    def closeEvent(self, e):
+        self.lettore.chiudi()
+        super().closeEvent(e)
+
     def apri(self):
         percorso, _ = QFileDialog.getOpenFileName(
             self, "File da trattare", "", self._filtro_audio()
         )
         if not percorso:
             return
+        self.btn_play.setChecked(False)
         self._occupato("Lettura e analisi del file…")
         self._avvia(Lavoro(self._leggi_e_analizza, percorso), self._aperto)
 
@@ -634,9 +803,17 @@ class Finestra(QMainWindow):
         idx = self.combo_formato.findData(k)
         if idx >= 0:
             self.combo_formato.setCurrentIndex(idx)
+        durata = len(self.audio) / self.frequenza
+        massimo = max(0, int(durata - catena.DURATA_ANTEPRIMA))
+        self.cursore_estratto.blockSignals(True)
+        self.cursore_estratto.setRange(0, massimo)
+        self.cursore_estratto.setValue(int(massimo / 3))
+        self.cursore_estratto.blockSignals(False)
+        self._nuovo_estratto()
         self._aggiorna_anteprima()
         self._aggiorna_volume()
-        self._libero("File pronto. Regola le impostazioni e salva.")
+        self._abilita_ascolto()
+        self._libero("File pronto. Ascolta A/B, regola le impostazioni e salva.")
 
     def salva(self):
         if self.audio is None:
@@ -710,11 +887,29 @@ def verifica(file_risultato):
         out, info = catena.elabora(rumore, sr, p_rif, p_rif, catena.impostazioni(volume="scelto",
                                                                               lufs_scelto=-9.0))
         righe.append("volume: %.1f LUFS, picchi %.1f dBTP" % (info["lufs"], info["true_peak_db"]))
+        import sounddevice
+        righe.append("sounddevice %s" % sounddevice.__version__)
         righe.append("ok")
     except Exception as e:
         righe.append("errore: %s" % e)
     with open(file_risultato, "w", encoding="utf-8") as f:
         f.write("\n".join(righe) + "\n")
+
+
+def prova_finestra(file_risultato, file_immagine=None):
+    """Prova della finestra (per la compilazione automatica): la crea, la mostra
+    per un attimo e ne salva un'immagine."""
+    app = QApplication.instance() or QApplication(sys.argv)
+    tema.applica(app)
+    f = Finestra()
+    f.show()
+    for _ in range(20):
+        app.processEvents()
+    if file_immagine:
+        f.grab().save(file_immagine)
+    f.close()
+    with open(file_risultato, "w", encoding="utf-8") as out:
+        out.write("finestra %dx%d\nok\n" % (f.width(), f.height()))
 
 
 def icona_programma():
@@ -731,6 +926,9 @@ def icona_programma():
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--verifica":
         verifica(sys.argv[2])
+        return
+    if len(sys.argv) >= 3 and sys.argv[1] == "--prova-finestra":
+        prova_finestra(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else None)
         return
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(NOME_APP)

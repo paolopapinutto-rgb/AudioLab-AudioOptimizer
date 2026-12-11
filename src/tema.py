@@ -74,6 +74,19 @@ def _foglio_stile(c):
     QLabel#nomefile { font-size: 14px; font-weight: 600; }
     QLabel#avviso { color: %(arancio)s; }
     QLabel#stato { color: %(testo2)s; padding: 2px 4px; }
+    QLabel#tempo { font-size: 15px; font-weight: 600; min-width: 110px; }
+    QPushButton#play {
+        background: %(pannello2)s; border: 2px solid %(accento)s; color: %(accento)s;
+        font-weight: 700; border-radius: 18px; padding: 8px 18px;
+    }
+    QPushButton#play:checked { background: %(accento)s; color: %(accento_testo)s; }
+    QPushButton#play:disabled { border-color: %(bordo)s; color: %(testo2)s; }
+    QCheckBox { spacing: 8px; }
+    QCheckBox::indicator {
+        width: 16px; height: 16px; border-radius: 4px;
+        border: 1px solid %(bordo)s; background: %(pannello2)s;
+    }
+    QCheckBox::indicator:checked { background: %(accento)s; border-color: %(accento)s; }
 
     QPushButton {
         background: %(pannello2)s; border: 1px solid %(bordo)s; border-radius: 8px;

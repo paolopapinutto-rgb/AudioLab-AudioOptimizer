@@ -84,8 +84,12 @@ def _guadagno_limiter(picchi, tetto_lin, sr):
     return np.minimum(g, rel_campioni)
 
 
-def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None):
+def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, correggi=True):
     """Porta l'audio a `lufs_voluto` (None = volume invariato) con il limiter.
+
+    Con `correggi` il guadagno viene ritoccato finché il LUFS misurato sull'audio
+    elaborato è quello voluto (per un estratto si usa False: il guadagno è quello
+    calcolato sul brano intero tramite `lufs_attuale`).
 
     Restituisce (audio, info) con info = dict(lufs, true_peak_db, guadagno_db,
     riduzione_max_db).
@@ -109,7 +113,7 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None):
         g = _guadagno_limiter(picchi * g_lin, tetto, sr)
         riduzione = float(-20 * np.log10(max(float(np.min(g)), 1e-12)))
         out = (audio * (g * g_lin)[:, None]).astype(np.float32)
-        if lufs_voluto is None:
+        if lufs_voluto is None or not correggi:
             break
         ottenuto = misura_lufs(out, sr)
         # con molta limitazione il LUFS esce più basso: si corregge (max +3 dB)

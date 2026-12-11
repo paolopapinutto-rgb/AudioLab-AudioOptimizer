@@ -12,10 +12,11 @@ import os
 import re
 import sys
 
-BASE_VERSIONE = 1
+BASE_VERSIONE = 2
 LINK_COMPLETO = ("https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/"
                  "releases/tag/sviluppo")
-MODULI_APP = ("main", "audio_io", "analisi", "eq_match", "grafico", "tema", "catena", "loudness")
+MODULI_APP = ("main", "audio_io", "analisi", "eq_match", "grafico", "tema", "catena",
+              "loudness", "ascolto")
 
 sys.dont_write_bytecode = True
 

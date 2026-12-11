@@ -43,3 +43,29 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp):
     audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"])
     info.update(vol)
     return audio, info
+
+
+DURATA_ANTEPRIMA = 30.0  # secondi
+
+
+def estratto(audio, sr, inizio_s, durata_s=DURATA_ANTEPRIMA):
+    n = len(audio)
+    lun = min(n, int(durata_s * sr))
+    a = int(max(0.0, inizio_s) * sr)
+    a = max(0, min(a, n - lun))
+    return audio[a:a + lun], a / sr
+
+
+def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
+    """Come `elabora`, ma su un estratto: il guadagno del volume è quello che
+    avrebbe il brano intero, così l'ascolto corrisponde al file salvato."""
+    import numpy as np
+    if len(pezzo) < int(0.5 * sr):
+        return np.asarray(pezzo, dtype=np.float32).copy(), {}
+    lufs_pezzo = loudness.misura_lufs(pezzo, sr)
+    if profilo_rif is not None and imp["eq_quantita"] > 0:
+        f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
+                                         imp["eq_dettaglio"], imp["eq_quantita"])
+        pezzo, _ = eq_match.applica(pezzo, sr, f, d, lufs_pezzo, proteggi_picchi=False)
+    return loudness.applica(pezzo, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
+                            lufs_attuale=profilo_file.get("lufs"), correggi=False)

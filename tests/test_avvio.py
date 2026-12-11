@@ -57,7 +57,8 @@ def test_usa_la_cartella_app(tmp_path):
 
 
 def test_base_troppo_vecchia(tmp_path):
-    prog = _app(tmp_path, lambda t: t.replace("BASE_MINIMA = 1", "BASE_MINIMA = 99"))
+    import re
+    prog = _app(tmp_path, lambda t: re.sub(r"^BASE_MINIMA = \d+", "BASE_MINIMA = 99", t, flags=re.M))
     v = _avvia(prog, tmp_path)
     assert v["origine"] == "interna"
     assert "base 99" in v["avviso"]

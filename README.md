@@ -26,6 +26,7 @@ Le versioni compilate vengono prodotte automaticamente con GitHub Actions.
 - Python 3
 - PySide6 (interfaccia)
 - numpy, scipy (calcolo)
+- sounddevice (ascolto A/B)
 - pyloudnorm (misura LUFS secondo ITU-R BS.1770)
 - FFmpeg (lettura e scrittura dei formati audio): incluso nelle versioni compilate; avviando dal codice viene usato quello di imageio-ffmpeg
 
@@ -54,6 +55,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.3 - EQ match (fase lineare) e nuova interfaccia, tema chiaro/scuro automatico
 - 0.4 - programma diviso in base (scaricata una volta) e app (aggiornamenti leggeri); icona; versione Mac
 - 0.5 - volume (LUFS del riferimento o scelto) e limiter true peak
+- 0.6 - base 2 (più leggera, icona, audio) e ascolto A/B di un estratto di 30 secondi
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 
