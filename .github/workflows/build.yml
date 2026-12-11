@@ -1,0 +1,119 @@
+name: Compila AudioOptimizer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pytest imageio-ffmpeg -r requirements.txt
+      - run: python -m pytest tests -q -rs -s
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Librerie
+        run: python -m pip install --upgrade pip pyinstaller imageio-ffmpeg pytest -r requirements.txt
+
+      - name: ffmpeg statico
+        shell: bash
+        run: |
+          mkdir -p bin
+          cp "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" bin/ffmpeg.exe
+          bin/ffmpeg.exe -hide_banner -version | head -1
+
+      - name: Test su Windows
+        run: python -m pytest tests -q -rs -s
+
+      - name: Crea AudioOptimizer (cartella)
+        run: python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer --paths src --add-binary "bin/ffmpeg.exe;." src/main.py
+
+      - name: Prova dell'app compilata
+        shell: pwsh
+        run: |
+          Start-Process -FilePath dist/AudioOptimizer/AudioOptimizer.exe -ArgumentList "--verifica","verifica.txt" -Wait
+          Get-Content verifica.txt
+          if (-not (Select-String -Path verifica.txt -Pattern "^ok$" -Quiet)) { throw "Prova non riuscita" }
+
+      - name: Pacchetto
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pacchetto | Out-Null
+          Copy-Item -Recurse dist/AudioOptimizer pacchetto/AudioOptimizer
+          Copy-Item LICENSE pacchetto/AudioOptimizer/LICENSE.txt
+          Compress-Archive -Path pacchetto/* -DestinationPath AudioOptimizer_Windows.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioOptimizer_Windows
+          path: AudioOptimizer_Windows.zip
+
+  mac:
+    name: Mac ${{ matrix.label }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            label: Intel
+          - os: macos-15
+            label: AppleSilicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Librerie
+        run: python -m pip install --upgrade pip pyinstaller imageio-ffmpeg pytest -r requirements.txt
+
+      - name: ffmpeg statico
+        run: |
+          mkdir -p bin
+          cp "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" bin/ffmpeg
+          chmod +x bin/ffmpeg
+          bin/ffmpeg -hide_banner -version | head -1
+
+      - name: Test su Mac
+        run: python -m pytest tests -q -rs -s
+
+      - name: Crea AudioOptimizer.app
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer \
+            --osx-bundle-identifier it.audiolab.audiooptimizer \
+            --paths src --add-binary "bin/ffmpeg:." src/main.py
+
+      - name: Prova dell'app compilata
+        run: |
+          dist/AudioOptimizer.app/Contents/MacOS/AudioOptimizer --verifica verifica.txt
+          cat verifica.txt
+          grep -qx ok verifica.txt || { echo "Prova non riuscita"; exit 1; }
+
+      - name: Pacchetto
+        run: |
+          mkdir -p pacchetto
+          ditto dist/AudioOptimizer.app pacchetto/AudioOptimizer.app
+          cp LICENSE pacchetto/LICENSE.txt
+          ditto -c -k --sequesterRsrc pacchetto "AudioOptimizer_Mac_${{ matrix.label }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioOptimizer_Mac_${{ matrix.label }}
+          path: AudioOptimizer_Mac_${{ matrix.label }}.zip

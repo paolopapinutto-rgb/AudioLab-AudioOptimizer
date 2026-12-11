@@ -27,7 +27,7 @@ Le versioni compilate vengono prodotte automaticamente con GitHub Actions.
 - PySide6 (interfaccia)
 - numpy, scipy (calcolo)
 - pyloudnorm (misura LUFS secondo ITU-R BS.1770)
-- FFmpeg (lettura e scrittura dei formati audio, incluso accanto al programma)
+- FFmpeg (lettura e scrittura dei formati audio): incluso nelle versioni compilate; avviando dal codice viene usato quello di imageio-ffmpeg
 
 ## Avvio dal codice sorgente
 
