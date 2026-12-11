@@ -136,8 +136,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Librerie
-        run: python -m pip install --upgrade pip pyinstaller imageio-ffmpeg pytest -r requirements.txt
+      # le versioni più recenti di Qt, NumPy e SciPy funzionano solo sui macOS
+      # nuovissimi: si scaricano apposta quelle compatibili con i Mac più vecchi
+      - name: Librerie (compatibili con macOS 11+ Intel / 12+ Apple Silicon)
+        run: |
+          python -m pip install --upgrade pip pyinstaller pytest
+          if [ "$(uname -m)" = arm64 ]; then PLAT=macosx_12_0_arm64; else PLAT=macosx_11_0_x86_64; fi
+          python -m pip download --only-binary=:all: --platform "$PLAT" --implementation cp \
+            --python-version 3.12 -d wheels -r requirements.txt
+          python -m pip install --no-index --find-links wheels -r requirements.txt
+          ls wheels
 
       - name: ffmpeg statico
         run: |
@@ -198,6 +206,8 @@ jobs:
                   if v > peggiore:
                       peggiore, chi = v, p
           print("macOS minimo richiesto: %d.%d (da %s)" % (peggiore + (chi,)))
+          if peggiore > (13, 0):
+              raise SystemExit("Errore: l'app richiederebbe macOS %d.%d" % peggiore)
           PY
 
       - name: Pacchetto
