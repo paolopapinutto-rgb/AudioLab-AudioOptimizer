@@ -27,10 +27,11 @@ import serie  # noqa: E402
 import stereo  # noqa: E402
 import eq_match  # noqa: E402
 import tema  # noqa: E402
-from grafico import BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
+from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve,  # noqa: E402
+                     Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.10"
+VERSIONE = "0.11"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -127,6 +128,16 @@ def _scheda(layout):
 
 def np_max_abs(v):
     return max(abs(float(x)) for x in v) if len(v) else 0.0
+
+
+def _titolo_con_interruttore(testo, acceso, suggerimento):
+    riga = QHBoxLayout()
+    riga.addWidget(_label(testo, "sezione"))
+    riga.addStretch(1)
+    inter = Interruttore(acceso)
+    inter.setToolTip(suggerimento)
+    riga.addWidget(inter)
+    return riga, inter
 
 
 def _separatore():
@@ -359,7 +370,9 @@ class Finestra(QMainWindow):
         imp.setSpacing(8)
 
         # Equalizzazione
-        imp.addWidget(_label("Equalizzazione", "sezione"))
+        riga, self.int_eq = _titolo_con_interruttore(
+            "Equalizzazione", catena.PREDEFINITE["eq_attivo"], "Accendi o spegni l'EQ match")
+        imp.addLayout(riga)
         self.cursore = QSlider(Qt.Horizontal)
         self.cursore.setRange(0, 100)
         self.cursore.setValue(int(catena.PREDEFINITE["eq_quantita"] * 100))
@@ -385,7 +398,9 @@ class Finestra(QMainWindow):
         imp.addSpacing(4)
 
         # Ampiezza stereo
-        imp.addWidget(_label("Ampiezza stereo", "sezione"))
+        riga, self.int_stereo = _titolo_con_interruttore(
+            "Ampiezza stereo", catena.PREDEFINITE["stereo_attivo"], "Accendi o spegni l'ampiezza stereo")
+        imp.addLayout(riga)
         imp.addWidget(_label("QUANTO APPLICARE", "etichetta"))
         self.cursore_stereo = QSlider(Qt.Horizontal)
         self.cursore_stereo.setRange(0, 100)
@@ -410,7 +425,9 @@ class Finestra(QMainWindow):
         imp.addSpacing(4)
 
         # Calore
-        imp.addWidget(_label("Calore", "sezione"))
+        riga, self.int_calore = _titolo_con_interruttore(
+            "Calore", catena.PREDEFINITE["calore_attivo"], "Accendi o spegni il calore")
+        imp.addLayout(riga)
         imp.addWidget(_label("QUANTITÀ", "etichetta"))
         self.cursore_calore = QSlider(Qt.Horizontal)
         self.cursore_calore.setRange(0, 100)
@@ -562,6 +579,9 @@ class Finestra(QMainWindow):
         self.gruppo_volume.buttonClicked.connect(lambda _b: self._aggiorna_volume())
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
+        self.int_eq.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_anteprima()))
+        self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
+        self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
         self.cursore_calore.valueChanged.connect(
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
@@ -735,12 +755,16 @@ class Finestra(QMainWindow):
         if self.profilo is None:
             return ("Nessun riferimento: si applicano solo volume e limiter "
                     "(tetto %.1f dBTP)." % imp["tetto_db"])
-        parti = ["riferimento «%s»" % (self.profilo.get("brano") or "profilo"),
-                 "EQ %d%% (%s)" % (imp["eq_quantita"] * 100, eq_match.DETTAGLI[imp["eq_dettaglio"]][0].lower()),
-                 "stereo %d%%%s" % (imp["stereo_quantita"] * 100, ", bassi in mono" if imp["bassi_mono"] else "")]
-        if imp["calore_quantita"] > 0:
-            parti.append("calore %d%% (%s)" % (imp["calore_quantita"] * 100,
-                                               calore.CARATTERI[imp["calore_carattere"]].lower()))
+        parti = ["riferimento «%s»" % (self.profilo.get("brano") or "profilo")]
+        parti.append("EQ %d%% (%s)" % (imp["eq_quantita"] * 100,
+                                       eq_match.DETTAGLI[imp["eq_dettaglio"]][0].lower())
+                     if imp["eq_attivo"] else "EQ spento")
+        parti.append("stereo %d%%%s" % (imp["stereo_quantita"] * 100,
+                                         ", bassi in mono" if imp["bassi_mono"] else "")
+                     if imp["stereo_attivo"] else "stereo spento")
+        parti.append("calore %d%% (%s)" % (imp["calore_quantita"] * 100,
+                                            calore.CARATTERI[imp["calore_carattere"]].lower())
+                     if imp["calore_attivo"] else "calore spento")
         ob = catena.lufs_obiettivo(imp, self.profilo)
         parti.append("volume %s" % ("invariato" if ob is None else "%.1f LUFS" % ob))
         parti.append("tetto %.1f dBTP" % imp["tetto_db"])
@@ -986,6 +1010,9 @@ class Finestra(QMainWindow):
 
     def _impostazioni(self):
         return catena.impostazioni(
+            eq_attivo=self.int_eq.isChecked(),
+            stereo_attivo=self.int_stereo.isChecked(),
+            calore_attivo=self.int_calore.isChecked(),
             eq_quantita=self._quantita(),
             eq_dettaglio=self._dettaglio(),
             stereo_quantita=self.cursore_stereo.value() / 100.0,
@@ -1061,10 +1088,17 @@ class Finestra(QMainWindow):
             self.lbl_avviso.show()
         else:
             self.lbl_avviso.hide()
-        attivo = self.profilo is not None
+        attivo = self.profilo is not None and self.int_eq.isChecked()
         self.cursore.setEnabled(attivo)
+        self.lbl_percento.setEnabled(attivo)
         for b in self.gruppo_dettaglio.buttons():
             b.setEnabled(attivo)
+        st = self.int_stereo.isChecked()
+        for w in (self.cursore_stereo, self.lbl_stereo, self.chk_bassi_mono, self.barre_confronto):
+            w.setEnabled(st)
+        ca = self.int_calore.isChecked()
+        for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
+            w.setEnabled(ca)
         self._aggiorna_volume()
 
     def _aggiorna_anteprima(self):
@@ -1081,7 +1115,8 @@ class Finestra(QMainWindow):
                                          "valori": list(eq_match.normalizza(f, pf["mid_db"]))}])
             self.grafico_corr.svuota()
             return
-        f, d, rif, fil = eq_match.correzione(self.profilo, pf, self._dettaglio(), self._quantita())
+        quanto = self._quantita() if self.int_eq.isChecked() else 0.0
+        f, d, rif, fil = eq_match.correzione(self.profilo, pf, self._dettaglio(), quanto)
         self.grafico_el.imposta(f, [
             {"nome": "Riferimento", "colore": c["accento"], "valori": list(rif)},
             {"nome": "Originale", "colore": c["grigio_curva"], "valori": list(fil),

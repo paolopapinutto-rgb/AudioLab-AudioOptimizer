@@ -60,7 +60,7 @@ def test_catena_completa_con_stereo_e_calore():
     p_rif = analisi.analizza(rif, SR)
     p_fil = analisi.analizza(piatto, SR)
     imp = catena.impostazioni(eq_quantita=0.7, stereo_quantita=1.0, bassi_mono=True,
-                              calore_quantita=0.3, calore_carattere="valvola")
+                              calore_attivo=True, calore_quantita=0.3, calore_carattere="valvola")
     out, info = catena.elabora(piatto, SR, p_rif, p_fil, imp)
     assert info["eq"] and info["stereo"] and info["calore"]
     assert abs(info["lufs"] - p_rif["lufs"]) < 0.5
@@ -71,3 +71,15 @@ def test_catena_completa_con_stereo_e_calore():
     a = int(inizio * SR)
     rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x.astype(np.float64) ** 2)))
     assert abs(rms(ant) - rms(out[a:a + len(ant)])) < 0.7
+
+
+def test_interruttori_spenti():
+    rif, piatto = _coppia()
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(piatto, SR)
+    imp = catena.impostazioni(eq_attivo=False, stereo_attivo=False, bassi_mono=True,
+                              calore_attivo=False, calore_quantita=1.0, volume="invariato")
+    out, info = catena.elabora(piatto, SR, p_rif, p_fil, imp)
+    assert not (info["eq"] or info["stereo"] or info["calore"])
+    # resta solo il limiter, che qui non ha niente da fare
+    assert np.array_equal(out, piatto)

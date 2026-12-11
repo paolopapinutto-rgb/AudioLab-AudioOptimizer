@@ -60,6 +60,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.8 - calore (saturazione nastro o valvola ed enfasi medio-bassi)
 - 0.9 - elaborazione in serie di una cartella
 - 0.10 - pulsante Aggiorna (scarica e installa l'app nuova)
+- 0.11 - interruttori per accendere e spegnere equalizzazione, ampiezza stereo e calore
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

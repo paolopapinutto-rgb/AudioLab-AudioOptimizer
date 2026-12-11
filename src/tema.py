@@ -77,6 +77,7 @@ def _foglio_stile(c):
     QLabel#etichetta { color: %(testo2)s; font-size: 11px; }
     QLabel#display { font-size: 20px; font-weight: 600; }
     QLabel#percentuale { font-size: 26px; font-weight: 700; color: %(accento)s; }
+    QLabel#percentuale:disabled { color: %(testo2)s; }
     QLabel#nomefile { font-size: 14px; font-weight: 600; }
     QLabel#avviso { color: %(arancio)s; }
     QLabel#stato { color: %(testo2)s; padding: 2px 4px; }
@@ -88,6 +89,7 @@ def _foglio_stile(c):
     QPushButton#play:checked { background: %(accento)s; color: %(accento_testo)s; }
     QPushButton#play:disabled { border-color: %(bordo)s; color: %(testo2)s; }
     QCheckBox { spacing: 8px; }
+    QCheckBox:disabled { color: %(testo2)s; }
     QCheckBox::indicator {
         width: 16px; height: 16px; border-radius: 4px;
         border: 1px solid %(bordo)s; background: %(pannello2)s;

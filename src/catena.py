@@ -9,11 +9,14 @@ import loudness
 import stereo
 
 PREDEFINITE = {
+    "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
     "eq_dettaglio": "medio",   # morbido / medio / preciso
+    "stereo_attivo": True,
     "stereo_quantita": 0.5,    # 0..1
     "bassi_mono": False,
-    "calore_quantita": 0.0,    # 0..1
+    "calore_attivo": False,
+    "calore_quantita": 0.2,    # 0..1
     "calore_carattere": "nastro",
     "volume": "riferimento",   # riferimento / scelto / invariato
     "lufs_scelto": -14.0,
@@ -38,7 +41,7 @@ def lufs_obiettivo(imp, profilo_rif):
 
 
 def guadagni_stereo(imp, profilo_rif, profilo_file):
-    if profilo_file.get("canali", 2) < 2:
+    if not imp.get("stereo_attivo", True) or profilo_file.get("canali", 2) < 2:
         return None
     if profilo_rif is None:
         if not imp["bassi_mono"]:
@@ -55,7 +58,7 @@ def guadagni_stereo(imp, profilo_rif, profilo_file):
 def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento):
     """EQ, stereo e calore (tutto tranne il volume)."""
     info = {"eq": False, "stereo": False, "calore": False}
-    if profilo_rif is not None and imp["eq_quantita"] > 0:
+    if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
         f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
                                          imp["eq_dettaglio"], imp["eq_quantita"])
         audio, _ = eq_match.applica(audio, sr, f, d, lufs_riferimento, proteggi_picchi=False)
@@ -64,7 +67,7 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento):
     if g is not None:
         audio = stereo.applica(audio, sr, profilo_file["bande_stereo"], g)
         info["stereo"] = True
-    if imp["calore_quantita"] > 0:
+    if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
         audio = calore.applica(audio, sr, imp["calore_quantita"], imp["calore_carattere"])
         info["calore"] = True
     return audio, info

@@ -2,7 +2,7 @@
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -351,6 +351,8 @@ class BarreConfronto(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setFont(_font(self, 11))
+        if not self.isEnabled():
+            p.setOpacity(0.4)
         if not self.righe:
             p.setPen(QColor(c["testo2"]))
             p.drawText(self.rect(), Qt.AlignCenter, "Apri un file per vedere la larghezza")
@@ -399,4 +401,80 @@ class BarreConfronto(QWidget):
             p.setPen(QColor(c["testo2"]))
             p.drawText(QPointF(x + 16, y0 + 11), nome)
             x += 16 + p.fontMetrics().horizontalAdvance(nome) + 14
+        p.end()
+
+
+class Interruttore(QWidget):
+    """Interruttore a scorrimento (acceso = accento azzurro), con animazione."""
+
+    cambiato = Signal(bool)
+
+    def __init__(self, acceso=True, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(46, 26)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self._acceso = bool(acceso)
+        self._pos = 1.0 if acceso else 0.0
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(140)
+        self._anim.valueChanged.connect(self._muovi)
+
+    def _muovi(self, v):
+        self._pos = float(v)
+        self.update()
+
+    def isChecked(self):
+        return self._acceso
+
+    def setChecked(self, acceso, anima=False):
+        acceso = bool(acceso)
+        if acceso == self._acceso:
+            return
+        self._acceso = acceso
+        if anima:
+            self._anim.stop()
+            self._anim.setStartValue(self._pos)
+            self._anim.setEndValue(1.0 if acceso else 0.0)
+            self._anim.start()
+        else:
+            self._pos = 1.0 if acceso else 0.0
+            self.update()
+        self.cambiato.emit(acceso)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.setChecked(not self._acceso, anima=True)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.setChecked(not self._acceso, anima=True)
+        else:
+            super().keyPressEvent(e)
+
+    def paintEvent(self, _e):
+        c = tema.colori()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        spento, acceso = QColor(c["bordo"]), QColor(c["accento"])
+        t = self._pos
+        col = QColor(int(spento.red() + (acceso.red() - spento.red()) * t),
+                     int(spento.green() + (acceso.green() - spento.green()) * t),
+                     int(spento.blue() + (acceso.blue() - spento.blue()) * t))
+        if not self.isEnabled():
+            col.setAlpha(110)
+        p.setPen(Qt.NoPen)
+        p.setBrush(col)
+        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        d = r.height() - 4
+        x = r.left() + 2 + t * (r.width() - d - 4)
+        p.setBrush(QColor(0, 0, 0, 40))
+        p.drawEllipse(QRectF(x, r.top() + 3, d, d))
+        p.setBrush(QColor("#ffffff"))
+        p.drawEllipse(QRectF(x, r.top() + 2, d, d))
+        if self.hasFocus():
+            p.setPen(QPen(QColor(c["accento"]), 1.2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(-0.5, -0.5, 0.5, 0.5), r.height() / 2, r.height() / 2)
         p.end()
