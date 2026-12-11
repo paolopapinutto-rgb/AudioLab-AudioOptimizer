@@ -1,0 +1,55 @@
+"""Prove della catena completa: EQ match + volume + limiter."""
+
+import os
+import sys
+
+import numpy as np
+from scipy.signal import butter, sosfilt
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+import analisi  # noqa: E402
+import catena  # noqa: E402
+import eq_match  # noqa: E402
+
+SR = 44100
+rng = np.random.default_rng(11)
+
+
+def _coppia():
+    rif = (0.08 * rng.standard_normal((SR * 15, 2))).astype(np.float32)
+    sos = butter(2, 200, "lowpass", fs=SR, output="sos")
+    piatto = (0.05 * (rif - 0.6 * sosfilt(sos, rif, axis=0))).astype(np.float32)
+    return rif, piatto
+
+
+def test_come_il_riferimento():
+    rif, piatto = _coppia()
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(piatto, SR)
+    out, info = catena.elabora(piatto, SR, p_rif, p_fil, catena.impostazioni(eq_quantita=1.0))
+    p_out = analisi.analizza(out, SR)
+    assert info["eq"]
+    assert abs(p_out["lufs"] - p_rif["lufs"]) < 0.5
+    assert p_out["true_peak_db"] <= -1.0 + 0.05
+    f = np.array(p_rif["frequenze"])
+    sel = (f > 50) & (f < 10000)
+    d = eq_match.normalizza(f, p_rif["mid_db"]) - eq_match.normalizza(f, p_out["mid_db"])
+    assert np.max(np.abs(d[sel])) < 1.5
+
+
+def test_lufs_scelto_e_tetto():
+    rif, piatto = _coppia()
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(piatto, SR)
+    imp = catena.impostazioni(volume="scelto", lufs_scelto=-12.0, tetto_db=-0.5)
+    out, info = catena.elabora(piatto, SR, p_rif, p_fil, imp)
+    assert abs(info["lufs"] - (-12.0)) < 0.5
+    assert info["true_peak_db"] <= -0.5 + 0.05
+
+
+def test_senza_riferimento_solo_protezione():
+    _, piatto = _coppia()
+    p_fil = analisi.analizza(piatto, SR)
+    out, info = catena.elabora(piatto, SR, None, p_fil, catena.impostazioni())
+    assert not info["eq"]
+    assert abs(info["guadagno_db"]) < 1e-9

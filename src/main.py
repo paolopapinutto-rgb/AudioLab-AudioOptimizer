@@ -10,20 +10,21 @@ import sys
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QComboBox, QFileDialog, QFrame, QGridLayout,
-    QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSizePolicy,
+    QApplication, QButtonGroup, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
+    QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
     QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analisi  # noqa: E402
 import audio_io  # noqa: E402
+import catena  # noqa: E402
 import eq_match  # noqa: E402
 import tema  # noqa: E402
 from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.4.2"
+VERSIONE = "0.5"
 BASE_MINIMA = 1  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -90,6 +91,39 @@ def _scheda(layout):
     return f
 
 
+def _separatore():
+    f = QFrame()
+    f.setObjectName("separatore")
+    f.setFixedHeight(1)
+    return f
+
+
+def _segmenti(genitore, voci, scelta):
+    """Pulsanti affiancati a scelta singola. voci = [(chiave, testo, suggerimento)]."""
+    gruppo = QButtonGroup(genitore)
+    riga = QHBoxLayout()
+    riga.setSpacing(0)
+    for i, (k, testo, sugg) in enumerate(voci):
+        b = QPushButton(testo)
+        b.setCheckable(True)
+        b.setObjectName("segmento")
+        b.setProperty("chiave", k)
+        b.setToolTip(sugg)
+        if i == 0:
+            b.setStyleSheet("border-top-left-radius: 8px; border-bottom-left-radius: 8px;")
+        if i == len(voci) - 1:
+            b.setStyleSheet("border-top-right-radius: 8px; border-bottom-right-radius: 8px;")
+        b.setChecked(k == scelta)
+        gruppo.addButton(b)
+        riga.addWidget(b, 1)
+    return gruppo, riga
+
+
+def _scelta(gruppo, predefinita):
+    b = gruppo.checkedButton()
+    return b.property("chiave") if b else predefinita
+
+
 class Display(QWidget):
     """Valore in evidenza con la sua etichetta (es. LUFS)."""
 
@@ -110,8 +144,8 @@ class Finestra(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("%s %s" % (NOME_APP, VERSIONE))
-        self.resize(1000, 780)
-        self.setMinimumSize(860, 680)
+        self.resize(1120, 800)
+        self.setMinimumSize(980, 700)
 
         self.profilo = None
         self.percorso_riferimento = None
@@ -245,6 +279,7 @@ class Finestra(QMainWindow):
         alto_l.addWidget(self.lbl_avviso)
         alto = _scheda(alto_l)
 
+        # grafici
         self.grafico_el = GraficoCurve(messaggio_vuoto="Apri il file da trattare")
         self.grafico_corr = GraficoCorrezione()
         g = QVBoxLayout()
@@ -253,50 +288,79 @@ class Finestra(QMainWindow):
         g.addSpacing(4)
         g.addWidget(_label("Correzione EQ applicata", "sezione"))
         g.addWidget(self.grafico_corr, 1)
-        centro = _scheda(g)
+        grafici = _scheda(g)
 
-        # comandi
+        # --- pannello impostazioni ---
+        imp = QVBoxLayout()
+        imp.setSpacing(8)
+
+        # Equalizzazione
+        imp.addWidget(_label("Equalizzazione", "sezione"))
         self.cursore = QSlider(Qt.Horizontal)
         self.cursore.setRange(0, 100)
-        self.cursore.setValue(70)
-        self.cursore.setMinimumWidth(220)
-        self.lbl_percento = _label("70%", "percentuale")
-        self.lbl_percento.setMinimumWidth(80)
-        q = QVBoxLayout()
-        q.setSpacing(4)
-        q.addWidget(_label("QUANTO APPLICARE", "etichetta"))
+        self.cursore.setValue(int(catena.PREDEFINITE["eq_quantita"] * 100))
+        self.lbl_percento = _label("%d%%" % self.cursore.value(), "percentuale")
+        self.lbl_percento.setMinimumWidth(76)
+        self.lbl_percento.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        imp.addWidget(_label("QUANTO APPLICARE", "etichetta"))
         qr = QHBoxLayout()
         qr.addWidget(self.cursore, 1)
         qr.addWidget(self.lbl_percento)
-        q.addLayout(qr)
+        imp.addLayout(qr)
+        imp.addWidget(_label("DETTAGLIO", "etichetta"))
+        self.gruppo_dettaglio, seg = _segmenti(self, [
+            (k, eq_match.DETTAGLI[k][0], t) for k, t in (
+                ("morbido", "Correzione ampia e dolce (1 ottava)"),
+                ("medio", "Via di mezzo (1/2 ottava)"),
+                ("preciso", "Segue più da vicino il riferimento (1/3 di ottava)"))
+        ], catena.PREDEFINITE["eq_dettaglio"])
+        imp.addLayout(seg)
 
-        self.gruppo_dettaglio = QButtonGroup(self)
-        seg = QHBoxLayout()
-        seg.setSpacing(0)
-        chiavi = list(eq_match.DETTAGLI)
-        for i, k in enumerate(chiavi):
-            b = QPushButton(eq_match.DETTAGLI[k][0])
-            b.setCheckable(True)
-            b.setObjectName("segmento")
-            if i == 0:
-                b.setStyleSheet("border-top-left-radius: 8px; border-bottom-left-radius: 8px;")
-            if i == len(chiavi) - 1:
-                b.setStyleSheet("border-top-right-radius: 8px; border-bottom-right-radius: 8px;")
-            b.setProperty("chiave", k)
-            b.setToolTip({
-                "morbido": "Correzione ampia e dolce (1 ottava)",
-                "medio": "Via di mezzo (1/2 ottava)",
-                "preciso": "Segue più da vicino il riferimento (1/3 di ottava)",
-            }[k])
-            self.gruppo_dettaglio.addButton(b)
-            seg.addWidget(b)
-            if k == "medio":
-                b.setChecked(True)
-        d = QVBoxLayout()
-        d.setSpacing(4)
-        d.addWidget(_label("DETTAGLIO", "etichetta"))
-        d.addLayout(seg)
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
 
+        # Volume
+        imp.addWidget(_label("Volume e limiter", "sezione"))
+        imp.addWidget(_label("VOLUME D'USCITA", "etichetta"))
+        self.gruppo_volume, segv = _segmenti(self, [
+            ("riferimento", "Riferimento", "Stesso LUFS del brano di riferimento"),
+            ("scelto", "Scelto", "Un valore di LUFS scelto da te"),
+            ("invariato", "Invariato", "Il volume non cambia: solo protezione dei picchi"),
+        ], catena.PREDEFINITE["volume"])
+        imp.addLayout(segv)
+        self.spin_lufs = QDoubleSpinBox()
+        self.spin_lufs.setRange(-30.0, -4.0)
+        self.spin_lufs.setSingleStep(0.5)
+        self.spin_lufs.setDecimals(1)
+        self.spin_lufs.setSuffix(" LUFS")
+        self.spin_lufs.setValue(catena.PREDEFINITE["lufs_scelto"])
+        self.spin_lufs.setToolTip("−14 streaming · −9/−8 club e DJ")
+        self.combo_tetto = QComboBox()
+        for t in catena.TETTI:
+            self.combo_tetto.addItem("%.1f dBTP" % t, t)
+        self.combo_tetto.setCurrentIndex(catena.TETTI.index(catena.PREDEFINITE["tetto_db"]))
+        self.combo_tetto.setToolTip("Tetto dei picchi veri (true peak) dopo il limiter")
+        griglia = QGridLayout()
+        griglia.setHorizontalSpacing(10)
+        griglia.addWidget(_label("LUFS SCELTO", "etichetta"), 0, 0)
+        griglia.addWidget(_label("TETTO PICCHI", "etichetta"), 0, 1)
+        griglia.addWidget(self.spin_lufs, 1, 0)
+        griglia.addWidget(self.combo_tetto, 1, 1)
+        imp.addLayout(griglia)
+        self.lbl_uscita = _label("", "etichetta", True)
+        imp.addWidget(self.lbl_uscita)
+        imp.addStretch(1)
+
+        pannello = _scheda(imp)
+        pannello.setFixedWidth(340)
+
+        centro = QHBoxLayout()
+        centro.setSpacing(12)
+        centro.addWidget(grafici, 1)
+        centro.addWidget(pannello)
+
+        # --- barra di salvataggio ---
         self.combo_formato = QComboBox()
         try:
             disponibili = audio_io.formati_disponibili()
@@ -305,28 +369,20 @@ class Finestra(QMainWindow):
             QMessageBox.critical(self, NOME_APP, str(e))
         for k in disponibili:
             self.combo_formato.addItem(audio_io.FORMATI[k][0], k)
-        fm = QVBoxLayout()
-        fm.setSpacing(4)
-        fm.addWidget(_label("FORMATO", "etichetta"))
-        fm.addWidget(self.combo_formato)
-
-        self.btn_salva = QPushButton("Salva…")
+        self.btn_salva = QPushButton("Elabora e salva…")
         self.btn_salva.setObjectName("primario")
-        self.btn_salva.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-
-        comandi = QHBoxLayout()
-        comandi.setSpacing(22)
-        comandi.addLayout(q, 2)
-        comandi.addLayout(d)
-        comandi.addLayout(fm)
-        comandi.addWidget(self.btn_salva, 0, Qt.AlignBottom)
-        basso = _scheda(comandi)
+        barra = QHBoxLayout()
+        barra.addWidget(_label("FORMATO", "etichetta"))
+        barra.addWidget(self.combo_formato)
+        barra.addStretch(1)
+        barra.addWidget(self.btn_salva)
+        basso = _scheda(barra)
 
         lay = QVBoxLayout()
         lay.setContentsMargins(0, 10, 0, 0)
         lay.setSpacing(12)
         lay.addWidget(alto)
-        lay.addWidget(centro, 1)
+        lay.addLayout(centro, 1)
         lay.addWidget(basso)
         w = QWidget()
         w.setLayout(lay)
@@ -335,6 +391,9 @@ class Finestra(QMainWindow):
         self.btn_salva.clicked.connect(self.salva)
         self.cursore.valueChanged.connect(self._cursore_mosso)
         self.gruppo_dettaglio.buttonClicked.connect(lambda _b: self._aggiorna_anteprima())
+        self.gruppo_volume.buttonClicked.connect(lambda _b: self._aggiorna_volume())
+        self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
+        self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
         return w
 
     # ------------------------------------------------------------------
@@ -405,6 +464,7 @@ class Finestra(QMainWindow):
         self.profilo = profilo
         self._mostra_profilo()
         self._aggiorna_anteprima()
+        self._aggiorna_volume()
         self._libero("Analisi completata. Salva il profilo per riusarlo, poi passa a Elabora.")
 
     def _mostra_profilo(self):
@@ -465,13 +525,42 @@ class Finestra(QMainWindow):
         self.percorso_riferimento = None
         self._mostra_profilo()
         self._aggiorna_anteprima()
+        self._aggiorna_volume()
         self._libero("Profilo aperto: %s" % percorso)
 
     # ------------------------------------------------------------------
     # Elabora
     def _dettaglio(self):
-        b = self.gruppo_dettaglio.checkedButton()
-        return b.property("chiave") if b else "medio"
+        return _scelta(self.gruppo_dettaglio, "medio")
+
+    def _impostazioni(self):
+        return catena.impostazioni(
+            eq_quantita=self._quantita(),
+            eq_dettaglio=self._dettaglio(),
+            volume=_scelta(self.gruppo_volume, "riferimento"),
+            lufs_scelto=self.spin_lufs.value(),
+            tetto_db=self.combo_tetto.currentData(),
+        )
+
+    def _aggiorna_volume(self):
+        imp = self._impostazioni()
+        ha_rif = self.profilo is not None and self.profilo.get("lufs") is not None
+        for b in self.gruppo_volume.buttons():
+            if b.property("chiave") == "riferimento":
+                b.setToolTip("Stesso LUFS del brano di riferimento" if ha_rif else
+                             "Serve un riferimento: finché manca, il volume resta invariato")
+        self.spin_lufs.setEnabled(imp["volume"] == "scelto")
+        obiettivo = catena.lufs_obiettivo(imp, self.profilo)
+        if obiettivo is None:
+            att = self.profilo_file.get("lufs") if self.profilo_file else None
+            testo = ("Nessun riferimento: " if imp["volume"] == "riferimento" else "") + \
+                "Volume invariato%s, picchi sotto %.1f dBTP." % (
+                " (%.1f LUFS)" % att if att is not None else "", imp["tetto_db"])
+        else:
+            testo = "In uscita: circa %.1f LUFS, picchi sotto %.1f dBTP." % (obiettivo, imp["tetto_db"])
+            if imp["volume"] == "riferimento":
+                testo = "Come il riferimento. " + testo
+        self.lbl_uscita.setText(testo)
 
     def _quantita(self):
         return self.cursore.value() / 100.0
@@ -482,7 +571,7 @@ class Finestra(QMainWindow):
 
     def _aggiorna_avviso(self):
         if self.profilo is None:
-            self.lbl_avviso.setText("Nessun riferimento caricato: il file verrà solo convertito. "
+            self.lbl_avviso.setText("Nessun riferimento caricato: niente EQ match, solo volume e limiter. "
                                     "Analizza un brano o apri un profilo nella scheda Riferimento.")
             self.lbl_avviso.show()
         else:
@@ -491,6 +580,7 @@ class Finestra(QMainWindow):
         self.cursore.setEnabled(attivo)
         for b in self.gruppo_dettaglio.buttons():
             b.setEnabled(attivo)
+        self._aggiorna_volume()
 
     def _aggiorna_anteprima(self):
         c = tema.colori()
@@ -545,7 +635,8 @@ class Finestra(QMainWindow):
         if idx >= 0:
             self.combo_formato.setCurrentIndex(idx)
         self._aggiorna_anteprima()
-        self._libero("File pronto. Regola la correzione e salva.")
+        self._aggiorna_volume()
+        self._libero("File pronto. Regola le impostazioni e salva.")
 
     def salva(self):
         if self.audio is None:
@@ -553,8 +644,10 @@ class Finestra(QMainWindow):
         k = self.combo_formato.currentData()
         descr, est = audio_io.FORMATI[k][0], audio_io.FORMATI[k][1]
         base = os.path.splitext(self.info["percorso"])[0]
-        tratta = self.profilo is not None and self._quantita() > 0
-        proposto = base + ("_ottimizzato" if tratta else "_copia") + est
+        imp = self._impostazioni()
+        tratta = (self.profilo is not None and imp["eq_quantita"] > 0) or \
+            catena.lufs_obiettivo(imp, self.profilo) is not None
+        proposto = base + ("_ottimizzato" if tratta else "_protetto") + est
         percorso, _ = QFileDialog.getSaveFileName(
             self, "Salva come", proposto, "%s (*%s)" % (descr, est)
         )
@@ -565,31 +658,27 @@ class Finestra(QMainWindow):
         if os.path.abspath(percorso) == os.path.abspath(self.info["percorso"]):
             QMessageBox.warning(self, NOME_APP, "Scegli un nome diverso dal file originale.")
             return
-        correzione = None
-        if tratta:
-            f, d, _, _ = eq_match.correzione(self.profilo, self.profilo_file,
-                                             self._dettaglio(), self._quantita())
-            correzione = (f, d)
         self._occupato("Elaborazione e salvataggio…")
         self._avvia(
             Lavoro(self._elabora_e_scrivi, percorso, self.audio, self.frequenza, k,
-                   self.info["percorso"], correzione, self.profilo_file.get("lufs")),
+                   self.info["percorso"], self.profilo, self.profilo_file, self._impostazioni()),
             self._salvato,
         )
 
     @staticmethod
-    def _elabora_e_scrivi(percorso, audio, sr, formato, originale, correzione, lufs):
-        abbassamento = 0.0
-        if correzione is not None:
-            audio, abbassamento = eq_match.applica(audio, sr, correzione[0], correzione[1], lufs)
+    def _elabora_e_scrivi(percorso, audio, sr, formato, originale, profilo, profilo_file, imp):
+        audio, info = catena.elabora(audio, sr, profilo, profilo_file, imp)
         audio_io.scrivi(percorso, audio, sr, formato, originale)
-        return percorso, abbassamento
+        return percorso, info
 
     def _salvato(self, risultato):
-        percorso, abbassamento = risultato
-        testo = "Salvato: %s" % percorso
-        if abbassamento > 0.05:
-            testo += "  ·  livello abbassato di %.1f dB per evitare distorsioni" % abbassamento
+        percorso, info = risultato
+        testo = "Salvato: %s" % os.path.basename(percorso)
+        if info.get("lufs") is not None:
+            testo += "  ·  %.1f LUFS" % info["lufs"]
+        testo += "  ·  picchi %.1f dBTP" % info["true_peak_db"]
+        if info.get("riduzione_max_db", 0) > 0.1:
+            testo += "  ·  limiter fino a −%.1f dB" % info["riduzione_max_db"]
         self._libero(testo)
 
 
@@ -618,6 +707,9 @@ def verifica(file_risultato):
         f, d, _, _ = eq_match.correzione(p_rif, p_fil, "medio", 0.7)
         out, _ = eq_match.applica(rumore, sr, f, d, p_rif["lufs"])
         righe.append("eq match: %d campioni" % len(out))
+        out, info = catena.elabora(rumore, sr, p_rif, p_rif, catena.impostazioni(volume="scelto",
+                                                                              lufs_scelto=-9.0))
+        righe.append("volume: %.1f LUFS, picchi %.1f dBTP" % (info["lufs"], info["true_peak_db"]))
         righe.append("ok")
     except Exception as e:
         righe.append("errore: %s" % e)

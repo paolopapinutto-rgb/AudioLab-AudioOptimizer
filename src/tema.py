@@ -103,9 +103,16 @@ def _foglio_stile(c):
     QTabBar::tab:selected { background: %(accento)s; color: %(accento_testo)s; }
     QTabBar::tab:hover:!selected { background: %(pannello2)s; color: %(testo)s; }
 
+    QFrame#separatore { background: %(bordo)s; border: none; }
+    QDoubleSpinBox, QSpinBox {
+        background: %(pannello2)s; border: 1px solid %(bordo)s; border-radius: 8px;
+        padding: 6px 8px;
+    }
+    QDoubleSpinBox:hover, QSpinBox:hover { border-color: %(accento)s; }
+    QDoubleSpinBox:disabled, QSpinBox:disabled { color: %(testo2)s; }
     QComboBox {
         background: %(pannello2)s; border: 1px solid %(bordo)s; border-radius: 8px;
-        padding: 7px 12px; min-width: 170px;
+        padding: 7px 12px; min-width: 120px;
     }
     QComboBox:hover { border-color: %(accento)s; }
     QComboBox QAbstractItemView {

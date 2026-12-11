@@ -16,7 +16,7 @@ permissions:
 
 env:
   # moduli del programma (cartella src): vanno anche dentro la base come copia interna
-  MODULI_APP: main audio_io analisi eq_match grafico tema
+  MODULI_APP: main audio_io analisi eq_match grafico tema catena loudness
 
 # una compilazione alla volta: una modifica nuova ferma quella in corso
 concurrency:

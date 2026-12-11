@@ -71,11 +71,12 @@ def filtro(frequenze, correzione_db, sr):
     return h
 
 
-def applica(audio, sr, frequenze, correzione_db, lufs_originale=None):
+def applica(audio, sr, frequenze, correzione_db, lufs_originale=None, proteggi_picchi=True):
     """Applica la correzione. Restituisce (audio, abbassamento_db).
 
     Il volume torna quello dell'originale (LUFS); se dei picchi superano
-    -0.3 dBFS il livello viene abbassato quanto basta (abbassamento_db > 0).
+    -0.3 dBFS il livello viene abbassato quanto basta (abbassamento_db > 0),
+    a meno che `proteggi_picchi` sia False (ci pensa il limiter dopo).
     """
     from scipy.signal import oaconvolve
     audio = np.asarray(audio, dtype=np.float32)
@@ -102,7 +103,7 @@ def applica(audio, sr, frequenze, correzione_db, lufs_originale=None):
             pass
     picco = float(np.max(np.abs(out))) * 10 ** (guadagno / 20)
     abbassamento = 0.0
-    if picco > PICCO_MAX:
+    if proteggi_picchi and picco > PICCO_MAX:
         abbassamento = 20 * np.log10(picco / PICCO_MAX)
         guadagno -= abbassamento
     if guadagno:

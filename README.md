@@ -52,7 +52,8 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.1 - apertura e salvataggio in tutti i formati
 - 0.2 - analisi del riferimento e profilo
 - 0.3 - EQ match (fase lineare) e nuova interfaccia, tema chiaro/scuro automatico
-- 0.4 - programma diviso in base (scaricata una volta) e app (aggiornamenti leggeri)
+- 0.4 - programma diviso in base (scaricata una volta) e app (aggiornamenti leggeri); icona; versione Mac
+- 0.5 - volume (LUFS del riferimento o scelto) e limiter true peak
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 
