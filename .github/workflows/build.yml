@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/AudioOptimizer/app
-          cp src/*.py dist/AudioOptimizer/app/
+          cp src/*.py src/*.png dist/AudioOptimizer/app/
 
       - name: Prova dell'app compilata
         shell: pwsh
@@ -162,7 +162,7 @@ jobs:
             --hidden-import scipy.interpolate --hidden-import scipy.ndimage \
             --add-binary "bin/ffmpeg:." base/avvio.py
           mkdir -p dist/AudioOptimizer.app/Contents/MacOS/app
-          cp src/*.py dist/AudioOptimizer.app/Contents/MacOS/app/
+          cp src/*.py src/*.png dist/AudioOptimizer.app/Contents/MacOS/app/
 
       - name: Prova dell'app compilata
         run: |

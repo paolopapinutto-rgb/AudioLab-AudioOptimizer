@@ -34,7 +34,7 @@ def _app(tmp_path, modifica=None):
     app = prog / "app"
     app.mkdir(parents=True)
     for n in os.listdir(SRC):
-        if n.endswith(".py"):
+        if n.endswith((".py", ".png")):
             shutil.copy(os.path.join(SRC, n), app / n)
     testo = (app / "main.py").read_text(encoding="utf-8")
     testo = testo.replace('VERSIONE = "', 'VERSIONE = "prova-', 1)

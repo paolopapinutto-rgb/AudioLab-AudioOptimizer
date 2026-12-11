@@ -8,7 +8,7 @@ import os
 import sys
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QFileDialog, QFrame, QGridLayout,
     QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSizePolicy,
@@ -23,7 +23,7 @@ import tema  # noqa: E402
 from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.4.1"
+VERSIONE = "0.4.2"
 BASE_MINIMA = 1  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -133,6 +133,8 @@ class Finestra(QMainWindow):
         testo_versione = "versione %s" % VERSIONE
         if os.environ.get("AUDIOOPTIMIZER_BASE"):
             testo_versione += "  ·  base %s" % os.environ["AUDIOOPTIMIZER_BASE"]
+        if os.environ.get("AUDIOOPTIMIZER_ORIGINE") == "interna":
+            testo_versione += "  ·  copia interna"
         intestazione.addWidget(_label(testo_versione, "etichetta"))
 
         self.schede = QTabWidget()
@@ -623,12 +625,26 @@ def verifica(file_risultato):
         f.write("\n".join(righe) + "\n")
 
 
+def icona_programma():
+    """Icona della finestra (file icona_*.png accanto a questo file)."""
+    cartella = os.path.dirname(os.path.abspath(__file__))
+    icona = QIcon()
+    for s in (16, 32, 48, 256):
+        f = os.path.join(cartella, "icona_%d.png" % s)
+        if os.path.isfile(f):
+            icona.addFile(f)
+    return icona
+
+
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--verifica":
         verifica(sys.argv[2])
         return
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(NOME_APP)
+    icona = icona_programma()
+    if not icona.isNull():
+        app.setWindowIcon(icona)
     tema.applica(app)
     f = Finestra()
 
