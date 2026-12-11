@@ -108,6 +108,7 @@ def _foglio_stile(c):
     QPushButton#primario:hover { background: %(accento_hover)s; }
     QPushButton#primario:disabled { background: %(bordo)s; color: %(testo2)s; }
     QPushButton#segmento { border-radius: 0px; padding: 7px 14px; }
+    QPushButton#piccolo { padding: 5px 12px; border-radius: 14px; font-size: 12px; }
     QPushButton#segmento:checked {
         background: %(accento)s; color: %(accento_testo)s; border-color: %(accento)s;
     }

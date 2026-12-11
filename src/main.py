@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aggiorna  # noqa: E402
 import analisi  # noqa: E402
 import ascolto  # noqa: E402
 import audio_io  # noqa: E402
@@ -29,7 +30,7 @@ import tema  # noqa: E402
 from grafico import BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.9"
+VERSIONE = "0.10"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -223,6 +224,12 @@ class Finestra(QMainWindow):
         if os.environ.get("AUDIOOPTIMIZER_ORIGINE") == "interna":
             testo_versione += "  ·  copia interna"
         intestazione.addWidget(_label(testo_versione, "etichetta"))
+        self.btn_aggiorna = QPushButton("Aggiorna")
+        self.btn_aggiorna.setObjectName("piccolo")
+        self.btn_aggiorna.setToolTip("Controlla se c'è una versione nuova e la installa")
+        self.btn_aggiorna.clicked.connect(self.controlla_aggiornamenti)
+        intestazione.addSpacing(10)
+        intestazione.addWidget(self.btn_aggiorna)
 
         self.schede = QTabWidget()
         self.schede.setDocumentMode(True)
@@ -566,6 +573,73 @@ class Finestra(QMainWindow):
         self.cursore_estratto.valueChanged.connect(self._estratto_mosso)
         self._abilita_ascolto()
         return w
+
+    # ------------------------------------------------------------------
+    # aggiornamenti
+    def controlla_aggiornamenti(self):
+        self.btn_aggiorna.setEnabled(False)
+        self.btn_aggiorna.setText("Controllo…")
+        lavoro = Lavoro(aggiorna.controlla)
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.finito.connect(self._esito_controllo)
+        lavoro.segnali.errore.connect(self._errore_aggiornamento)
+        self.lavoro_aggiorna = lavoro
+        self.pool.start(lavoro)
+
+    def _fine_aggiornamento(self):
+        self.lavoro_aggiorna = None
+        self.btn_aggiorna.setEnabled(True)
+        self.btn_aggiorna.setText("Aggiorna")
+
+    def _errore_aggiornamento(self, messaggio):
+        self._fine_aggiornamento()
+        QMessageBox.warning(self, NOME_APP, messaggio)
+
+    def _esito_controllo(self, info):
+        self._fine_aggiornamento()
+        nuova = info["versione"]
+        if aggiorna.versione_tupla(nuova) <= aggiorna.versione_tupla(VERSIONE):
+            QMessageBox.information(self, NOME_APP, "Hai già l'ultima versione (%s)." % VERSIONE)
+            return
+        base = int(os.environ.get("AUDIOOPTIMIZER_BASE", "0") or 0)
+        cartella = aggiorna.cartella_programma()
+        if cartella is None:
+            QMessageBox.information(self, NOME_APP, "È disponibile la versione %s.\n"
+                                    "Stai usando il programma dal codice sorgente: "
+                                    "aggiorna con git." % nuova)
+            return
+        if info["base_minima"] > base:
+            box = QMessageBox(self)
+            box.setWindowTitle(NOME_APP)
+            box.setTextFormat(Qt.RichText)
+            box.setText("È disponibile la versione <b>%s</b>, che richiede la <b>base %d</b> "
+                        "(hai la base %d).<br><br>Scarica il pacchetto completo dalla pagina:<br>"
+                        "<a href='%s'>%s</a>" % (nuova, info["base_minima"], base,
+                                                 aggiorna.URL_PAGINA, aggiorna.URL_PAGINA))
+            box.exec()
+            return
+        r = QMessageBox.question(self, NOME_APP, "È disponibile la versione %s (tu hai la %s).\n\n"
+                                 "Scaricarla e installarla adesso? Sono pochi KB." % (nuova, VERSIONE))
+        if r != QMessageBox.Yes:
+            return
+        self.btn_aggiorna.setEnabled(False)
+        self.btn_aggiorna.setText("Installo…")
+        lavoro = Lavoro(aggiorna.scarica_e_installa, info["url_zip"], cartella)
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.finito.connect(self._installato)
+        lavoro.segnali.errore.connect(self._errore_aggiornamento)
+        self.lavoro_aggiorna = lavoro
+        self.pool.start(lavoro)
+
+    def _installato(self, versione):
+        self._fine_aggiornamento()
+        r = QMessageBox.question(self, NOME_APP, "Versione %s installata.\n\n"
+                                 "Riavviare adesso il programma per usarla?" % versione)
+        if r == QMessageBox.Yes:
+            from PySide6.QtCore import QProcess
+            self.lettore.chiudi()
+            QProcess.startDetached(sys.executable, [])
+            QApplication.quit()
 
     # ------------------------------------------------------------------
     # scheda Serie
