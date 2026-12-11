@@ -1,0 +1,41 @@
+# AudioLab - AudioOptimizer
+
+Adatta il suono di file audio "piatti" a un brano di riferimento che suona bene.
+
+Si analizza una volta il brano di riferimento e si salva un **profilo**; il profilo si applica poi a uno o più file.
+
+## Funzioni previste
+
+- **Analisi del riferimento** e salvataggio del profilo: curva di equalizzazione, ampiezza stereo per bande, loudness (LUFS) e picchi
+- **EQ match** con curva ammorbidita e cursore "quanto applicare" (0-100%)
+- **Loudness**: uscita allo stesso LUFS del riferimento, con limiter
+- **Ampiezza stereo per bande** (Mid/Side)
+- **Calore**: saturazione leggera regolabile ed enfasi sui medio-bassi
+- **Elaborazione in serie** di una cartella intera
+- **Tutti i formati audio** in entrata e in uscita (tramite FFmpeg): WAV, AIFF, FLAC, MP3, M4A/AAC, OGG, OPUS
+
+## Piattaforme
+
+- Windows (exe)
+- macOS (app)
+
+Le versioni compilate vengono prodotte automaticamente con GitHub Actions.
+
+## Tecnologie
+
+- Python 3
+- PySide6 (interfaccia)
+- numpy, scipy (calcolo)
+- pyloudnorm (misura LUFS secondo ITU-R BS.1770)
+- FFmpeg (lettura e scrittura dei formati audio, incluso accanto al programma)
+
+## Avvio dal codice sorgente
+
+```
+pip install -r requirements.txt
+python src/main.py
+```
+
+## Stato
+
+In sviluppo. Si procede un passo alla volta, con una compilazione e una prova dopo ciascun passo.
