@@ -6,7 +6,12 @@ FILE="$1"
 TAG=sviluppo
 REPO="$GITHUB_REPOSITORY"
 VERSIONE=$(grep -m1 '^VERSIONE = ' src/main.py | cut -d'"' -f2)
-QUANDO=$(TZ=Europe/Rome date '+%d/%m/%Y %H:%M')
+# ora di Roma (su Windows il bash di GitHub non conosce i fusi orari)
+if [ "${RUNNER_OS:-}" = "Windows" ]; then
+  QUANDO=$(pwsh -NoProfile -Command "[System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'W. Europe Standard Time').ToString('dd/MM/yyyy HH:mm')" | tr -d '\r')
+else
+  QUANDO=$(TZ=Europe/Rome date '+%d/%m/%Y %H:%M')
+fi
 BREVE="${GITHUB_SHA:0:7}"
 
 # tag sul commit compilato
