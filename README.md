@@ -39,3 +39,7 @@ python src/main.py
 ## Stato
 
 In sviluppo. Si procede un passo alla volta, con una compilazione e una prova dopo ciascun passo.
+
+## Licenza
+
+GPL-3.0 - vedi il file [LICENSE](LICENSE).
