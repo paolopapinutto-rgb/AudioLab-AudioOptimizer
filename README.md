@@ -40,6 +40,12 @@ python src/main.py
 
 In sviluppo. Si procede un passo alla volta, con una compilazione e una prova dopo ciascun passo.
 
+- 0.1 - apertura e salvataggio in tutti i formati
+- 0.2 - analisi del riferimento e profilo
+- 0.3 - EQ match (fase lineare) e nuova interfaccia, tema chiaro/scuro automatico
+
+Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
+
 ## Licenza
 
 GPL-3.0 - vedi il file [LICENSE](LICENSE).
