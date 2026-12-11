@@ -1,14 +1,20 @@
-"""Catena di elaborazione: EQ match, poi volume (LUFS) e limiter.
+"""Catena di elaborazione: EQ match, ampiezza stereo, calore, poi volume (LUFS) e limiter.
 
 Usata sia per il singolo file sia (più avanti) per l'elaborazione in serie.
 """
 
+import calore
 import eq_match
 import loudness
+import stereo
 
 PREDEFINITE = {
     "eq_quantita": 0.7,        # 0..1
     "eq_dettaglio": "medio",   # morbido / medio / preciso
+    "stereo_quantita": 0.5,    # 0..1
+    "bassi_mono": False,
+    "calore_quantita": 0.0,    # 0..1
+    "calore_carattere": "nastro",
     "volume": "riferimento",   # riferimento / scelto / invariato
     "lufs_scelto": -14.0,
     "tetto_db": -1.0,
@@ -31,16 +37,46 @@ def lufs_obiettivo(imp, profilo_rif):
     return None
 
 
-def elabora(audio, sr, profilo_rif, profilo_file, imp):
-    """Restituisce (audio elaborato, info)."""
-    info = {"eq": False}
+def guadagni_stereo(imp, profilo_rif, profilo_file):
+    if profilo_file.get("canali", 2) < 2:
+        return None
+    if profilo_rif is None:
+        if not imp["bassi_mono"]:
+            return None
+        bande_rif = profilo_file["bande_stereo"]  # solo bassi in mono
+        quantita = 0.0
+    else:
+        bande_rif = profilo_rif["bande_stereo"]
+        quantita = imp["stereo_quantita"]
+    g = stereo.guadagni_bande(bande_rif, profilo_file["bande_stereo"], quantita, imp["bassi_mono"])
+    return g if abs(g).max() > 0.05 else None
+
+
+def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento):
+    """EQ, stereo e calore (tutto tranne il volume)."""
+    info = {"eq": False, "stereo": False, "calore": False}
     if profilo_rif is not None and imp["eq_quantita"] > 0:
         f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
                                          imp["eq_dettaglio"], imp["eq_quantita"])
-        audio, _ = eq_match.applica(audio, sr, f, d, profilo_file.get("lufs"),
-                                    proteggi_picchi=False)
+        audio, _ = eq_match.applica(audio, sr, f, d, lufs_riferimento, proteggi_picchi=False)
         info["eq"] = True
-    audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"])
+    g = guadagni_stereo(imp, profilo_rif, profilo_file)
+    if g is not None:
+        audio = stereo.applica(audio, sr, profilo_file["bande_stereo"], g)
+        info["stereo"] = True
+    if imp["calore_quantita"] > 0:
+        audio = calore.applica(audio, sr, imp["calore_quantita"], imp["calore_carattere"])
+        info["calore"] = True
+    return audio, info
+
+
+def elabora(audio, sr, profilo_rif, profilo_file, imp):
+    """Restituisce (audio elaborato, info)."""
+    audio, info = _timbro(audio, sr, profilo_rif, profilo_file, imp, profilo_file.get("lufs"))
+    # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
+    lufs_ora = profilo_file.get("lufs") if not (info["stereo"] or info["calore"]) else None
+    audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
+                                  lufs_attuale=lufs_ora)
     info.update(vol)
     return audio, info
 
@@ -63,9 +99,12 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
     if len(pezzo) < int(0.5 * sr):
         return np.asarray(pezzo, dtype=np.float32).copy(), {}
     lufs_pezzo = loudness.misura_lufs(pezzo, sr)
-    if profilo_rif is not None and imp["eq_quantita"] > 0:
-        f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
-                                         imp["eq_dettaglio"], imp["eq_quantita"])
-        pezzo, _ = eq_match.applica(pezzo, sr, f, d, lufs_pezzo, proteggi_picchi=False)
+    pezzo, info = _timbro(pezzo, sr, profilo_rif, profilo_file, imp, lufs_pezzo)
+    lufs_brano = profilo_file.get("lufs")
+    if (info["stereo"] or info["calore"]) and lufs_pezzo is not None and lufs_brano is not None:
+        # stereo e calore cambiano un po' il volume: si stima sul pezzo di quanto
+        dopo = loudness.misura_lufs(pezzo, sr)
+        if dopo is not None:
+            lufs_brano = lufs_brano + (dopo - lufs_pezzo)
     return loudness.applica(pezzo, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
-                            lufs_attuale=profilo_file.get("lufs"), correggi=False)
+                            lufs_attuale=lufs_brano, correggi=False)

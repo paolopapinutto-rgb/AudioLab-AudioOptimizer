@@ -56,6 +56,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.4 - programma diviso in base (scaricata una volta) e app (aggiornamenti leggeri); icona; versione Mac
 - 0.5 - volume (LUFS del riferimento o scelto) e limiter true peak
 - 0.6 - base 2 (più leggera, icona, audio) e ascolto A/B di un estratto di 30 secondi
+- 0.7 - ampiezza stereo per bande verso il riferimento, bassi in mono
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

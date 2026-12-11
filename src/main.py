@@ -12,7 +12,7 @@ from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
     QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-    QSlider, QTabWidget, QVBoxLayout, QWidget,
+    QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,12 +20,13 @@ import analisi  # noqa: E402
 import ascolto  # noqa: E402
 import audio_io  # noqa: E402
 import catena  # noqa: E402
+import stereo  # noqa: E402
 import eq_match  # noqa: E402
 import tema  # noqa: E402
-from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
+from grafico import BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.6"
+VERSIONE = "0.7"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -90,6 +91,10 @@ def _scheda(layout):
     layout.setContentsMargins(16, 14, 16, 14)
     f.setLayout(layout)
     return f
+
+
+def np_max_abs(v):
+    return max(abs(float(x)) for x in v) if len(v) else 0.0
 
 
 def _separatore():
@@ -337,6 +342,31 @@ class Finestra(QMainWindow):
         imp.addWidget(_separatore())
         imp.addSpacing(4)
 
+        # Ampiezza stereo
+        imp.addWidget(_label("Ampiezza stereo", "sezione"))
+        imp.addWidget(_label("QUANTO APPLICARE", "etichetta"))
+        self.cursore_stereo = QSlider(Qt.Horizontal)
+        self.cursore_stereo.setRange(0, 100)
+        self.cursore_stereo.setValue(int(catena.PREDEFINITE["stereo_quantita"] * 100))
+        self.lbl_stereo = _label("%d%%" % self.cursore_stereo.value(), "percentuale")
+        self.lbl_stereo.setMinimumWidth(76)
+        self.lbl_stereo.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        rs = QHBoxLayout()
+        rs.addWidget(self.cursore_stereo, 1)
+        rs.addWidget(self.lbl_stereo)
+        imp.addLayout(rs)
+        self.chk_bassi_mono = QCheckBox("Bassi in mono (sotto 120 Hz)")
+        self.chk_bassi_mono.setToolTip("Toglie i lati sotto 120 Hz: bassi più compatti, utile per club e vinile")
+        imp.addWidget(self.chk_bassi_mono)
+        self.barre_confronto = BarreConfronto()
+        imp.addWidget(self.barre_confronto)
+        self.lbl_stereo_nota = _label("", "etichetta", True)
+        imp.addWidget(self.lbl_stereo_nota)
+
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
+
         # Volume
         imp.addWidget(_label("Volume e limiter", "sezione"))
         imp.addWidget(_label("VOLUME D'USCITA", "etichetta"))
@@ -369,8 +399,23 @@ class Finestra(QMainWindow):
         imp.addWidget(self.lbl_uscita)
         imp.addStretch(1)
 
-        pannello = _scheda(imp)
-        pannello.setFixedWidth(340)
+        contenuto = QWidget()
+        contenuto.setObjectName("trasparente")
+        imp.setContentsMargins(16, 14, 16, 14)
+        contenuto.setLayout(imp)
+        scorri = QScrollArea()
+        scorri.setWidgetResizable(True)
+        scorri.setFrameShape(QFrame.NoFrame)
+        scorri.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scorri.setWidget(contenuto)
+        scorri.setObjectName("trasparente")
+        contenitore = QVBoxLayout()
+        contenitore.setContentsMargins(0, 0, 0, 0)
+        contenitore.addWidget(scorri)
+        pannello = QFrame()
+        pannello.setObjectName("scheda")
+        pannello.setLayout(contenitore)
+        pannello.setFixedWidth(360)
 
         centro = QHBoxLayout()
         centro.setSpacing(12)
@@ -449,6 +494,8 @@ class Finestra(QMainWindow):
         self.gruppo_volume.buttonClicked.connect(lambda _b: self._aggiorna_volume())
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
+        self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
+        self.chk_bassi_mono.toggled.connect(lambda _c: self._aggiorna_stereo())
         self.btn_play.toggled.connect(self._play)
         self.gruppo_ab.buttonClicked.connect(lambda b: self.lettore.scegli(b.property("chiave")))
         self.chk_stesso_volume.toggled.connect(lambda _c: self._aggiorna_guadagni())
@@ -525,6 +572,7 @@ class Finestra(QMainWindow):
         self._mostra_profilo()
         self._aggiorna_anteprima()
         self._aggiorna_volume()
+        self._aggiorna_stereo()
         self._libero("Analisi completata. Salva il profilo per riusarlo, poi passa a Elabora.")
 
     def _mostra_profilo(self):
@@ -586,6 +634,7 @@ class Finestra(QMainWindow):
         self._mostra_profilo()
         self._aggiorna_anteprima()
         self._aggiorna_volume()
+        self._aggiorna_stereo()
         self._libero("Profilo aperto: %s" % percorso)
 
     # ------------------------------------------------------------------
@@ -597,10 +646,41 @@ class Finestra(QMainWindow):
         return catena.impostazioni(
             eq_quantita=self._quantita(),
             eq_dettaglio=self._dettaglio(),
+            stereo_quantita=self.cursore_stereo.value() / 100.0,
+            bassi_mono=self.chk_bassi_mono.isChecked(),
             volume=_scelta(self.gruppo_volume, "riferimento"),
             lufs_scelto=self.spin_lufs.value(),
             tetto_db=self.combo_tetto.currentData(),
         )
+
+    def _stereo_mosso(self, v):
+        self.lbl_stereo.setText("%d%%" % v)
+        self._aggiorna_stereo()
+
+    def _aggiorna_stereo(self):
+        self._programma_b()
+        pf = self.profilo_file
+        if pf is None:
+            self.barre_confronto.imposta([])
+            self.lbl_stereo_nota.setText("")
+            return
+        imp = self._impostazioni()
+        g = catena.guadagni_stereo(imp, self.profilo, pf)
+        bande = pf["bande_stereo"]
+        ris = stereo.risultato_bande(bande, g) if g is not None else bande
+        rif = {(b["da"], b["a"]): b["larghezza"] for b in (self.profilo or {}).get("bande_stereo", [])}
+        self.barre_confronto.imposta([
+            (_etichetta_banda(b), b["larghezza"], r["larghezza"], rif.get((b["da"], b["a"])))
+            for b, r in zip(bande, ris)])
+        if pf.get("canali", 2) < 2 or max(b["larghezza"] for b in bande) < stereo.QUASI_MONO:
+            nota = "Il file è mono: non c'è stereo da regolare."
+        elif self.profilo is None:
+            nota = "Serve un riferimento per regolare la larghezza."
+        elif g is not None and np_max_abs(g) >= stereo.LIMITE_SU_DB - 0.01:
+            nota = "In alcune bande la larghezza è al massimo consentito (+8 dB ai lati)."
+        else:
+            nota = ""
+        self.lbl_stereo_nota.setText(nota)
 
     def _aggiorna_volume(self):
         imp = self._impostazioni()
@@ -812,6 +892,7 @@ class Finestra(QMainWindow):
         self._nuovo_estratto()
         self._aggiorna_anteprima()
         self._aggiorna_volume()
+        self._aggiorna_stereo()
         self._abilita_ascolto()
         self._libero("File pronto. Ascolta A/B, regola le impostazioni e salva.")
 

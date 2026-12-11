@@ -16,7 +16,7 @@ permissions:
 
 env:
   # moduli del programma (cartella src): vanno anche dentro la base come copia interna
-  MODULI_APP: main audio_io analisi eq_match grafico tema catena loudness ascolto
+  MODULI_APP: main audio_io analisi eq_match grafico tema catena loudness ascolto stereo calore
   # parti di Qt e librerie che il programma non usa (ffmpeg è incluso a parte)
   ESCLUSI: >-
     imageio_ffmpeg PySide6.QtNetwork PySide6.QtQml PySide6.QtQuick PySide6.QtQuickWidgets

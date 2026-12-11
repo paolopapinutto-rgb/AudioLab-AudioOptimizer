@@ -332,3 +332,71 @@ class BarreStereo(QWidget):
             p.drawText(QRectF(lab + larg + 6, yy, num, alt), Qt.AlignLeft | Qt.AlignVCenter,
                        "%d%%" % round(v * 100))
         p.end()
+
+
+class BarreConfronto(QWidget):
+    """Larghezza stereo per banda: originale (grigio), risultato (azzurro), riferimento (tacca)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.righe = []  # [(etichetta, originale, risultato, riferimento o None)]
+        self.setMinimumHeight(8 * 17 + 22)
+
+    def imposta(self, righe):
+        self.righe = righe
+        self.update()
+
+    def paintEvent(self, _e):
+        c = tema.colori()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setFont(_font(self, 11))
+        if not self.righe:
+            p.setPen(QColor(c["testo2"]))
+            p.drawText(self.rect(), Qt.AlignCenter, "Apri un file per vedere la larghezza")
+            return
+        legenda = 18
+        alt = min(17.0, (self.height() - legenda) / len(self.righe))
+        lab, num = 70, 40
+        larg = self.width() - lab - num - 6
+        scala = lambda v: max(0.0, min(1.0, v / 1.2)) * larg
+        for i, (etichetta, orig, ris, rif) in enumerate(self.righe):
+            yy = i * alt
+            p.setPen(QColor(c["testo2"]))
+            p.drawText(QRectF(0, yy, lab - 6, alt), Qt.AlignRight | Qt.AlignVCenter, etichetta)
+            fondo = QRectF(lab, yy + alt / 2 - 4, larg, 8)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(c["pannello2"]))
+            p.drawRoundedRect(fondo, 4, 4)
+            p.setBrush(QColor(c["grigio_curva"]))
+            p.drawRoundedRect(QRectF(lab, yy + alt / 2 - 1.5, scala(orig), 3), 1.5, 1.5)
+            if scala(ris) > 1:
+                col = QColor(c["accento"])
+                col.setAlpha(210)
+                p.setBrush(col)
+                p.drawRoundedRect(QRectF(lab, yy + alt / 2 - 4, scala(ris), 8), 4, 4)
+            if rif is not None:
+                x = lab + scala(rif)
+                p.setPen(QPen(QColor(c["arancio"]), 2.5))
+                p.drawLine(QPointF(x, yy + alt / 2 - 6), QPointF(x, yy + alt / 2 + 6))
+            p.setPen(QColor(c["testo"]))
+            p.drawText(QRectF(lab + larg + 4, yy, num, alt), Qt.AlignLeft | Qt.AlignVCenter,
+                       "%d%%" % round(ris * 100))
+        # legenda
+        y0 = len(self.righe) * alt + 4
+        x = lab
+        for nome, chiave, forma in (("Originale", "grigio_curva", "linea"), ("Risultato", "accento", "barra"),
+                                    ("Riferimento", "arancio", "tacca")):
+            col = QColor(c[chiave])
+            if forma == "tacca":
+                p.setPen(QPen(col, 2.5))
+                p.drawLine(QPointF(x + 5, y0 + 2), QPointF(x + 5, y0 + 12))
+            else:
+                p.setPen(Qt.NoPen)
+                p.setBrush(col)
+                h = 3 if forma == "linea" else 8
+                p.drawRoundedRect(QRectF(x, y0 + 7 - h / 2, 12, h), 1.5, 1.5)
+            p.setPen(QColor(c["testo2"]))
+            p.drawText(QPointF(x + 16, y0 + 11), nome)
+            x += 16 + p.fontMetrics().horizontalAdvance(nome) + 14
+        p.end()

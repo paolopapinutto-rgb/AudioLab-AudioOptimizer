@@ -65,6 +65,12 @@ def _foglio_stile(c):
     QMainWindow, QWidget#radice { background: %(sfondo)s; }
     QFrame#scheda { background: %(pannello)s; border: 1px solid %(bordo)s; border-radius: 12px; }
     QLabel { background: transparent; }
+    QWidget#trasparente, QScrollArea#trasparente { background: transparent; }
+    QScrollArea#trasparente > QWidget > QWidget { background: transparent; }
+    QScrollBar:vertical { background: transparent; width: 8px; margin: 4px 2px; }
+    QScrollBar::handle:vertical { background: %(bordo)s; border-radius: 3px; min-height: 30px; }
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
     QLabel#titolo { font-size: 20px; font-weight: 700; }
     QLabel#sottotitolo { color: %(testo2)s; font-size: 12px; letter-spacing: 1px; }
     QLabel#sezione { font-size: 13px; font-weight: 600; }
