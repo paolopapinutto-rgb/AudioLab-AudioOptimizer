@@ -149,6 +149,20 @@ def _foglio_stile(c):
     QSlider::handle:horizontal:disabled { border-color: %(bordo)s; }
     QSlider::sub-page:horizontal:disabled { background: %(bordo)s; }
 
+    QTableWidget {
+        background: %(pannello)s; border: none; gridline-color: %(bordo)s;
+        alternate-background-color: %(pannello2)s;
+    }
+    QTableWidget::item { padding: 4px 8px; border-bottom: 1px solid %(bordo)s; }
+    QHeaderView::section {
+        background: transparent; color: %(testo2)s; border: none; padding: 4px 8px;
+        border-bottom: 1px solid %(bordo)s; font-weight: 600;
+    }
+    QProgressBar {
+        background: %(pannello2)s; border: 1px solid %(bordo)s; border-radius: 8px;
+        height: 18px; text-align: center;
+    }
+    QProgressBar::chunk { background: %(accento)s; border-radius: 7px; }
     QToolTip {
         background: %(pannello)s; color: %(testo)s; border: 1px solid %(bordo)s;
         padding: 4px 6px; border-radius: 6px;

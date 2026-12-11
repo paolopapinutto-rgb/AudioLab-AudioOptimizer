@@ -8,11 +8,12 @@ import os
 import sys
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-    QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget,
+    QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox,
+    QProgressBar, QPushButton, QScrollArea, QSlider, QTableWidget, QTableWidgetItem,
+    QTabWidget, QVBoxLayout, QWidget,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,19 +22,48 @@ import ascolto  # noqa: E402
 import audio_io  # noqa: E402
 import calore  # noqa: E402
 import catena  # noqa: E402
+import serie  # noqa: E402
 import stereo  # noqa: E402
 import eq_match  # noqa: E402
 import tema  # noqa: E402
 from grafico import BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.8"
+VERSIONE = "0.9"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
 class _Segnali(QObject):
     finito = Signal(object)
     errore = Signal(str)
+
+
+class _SegnaliSerie(QObject):
+    passo = Signal(int, int, str, str, str)
+    finito = Signal(object)
+    errore = Signal(str)
+
+
+class LavoroSerie(QRunnable):
+    """Elaborazione in serie in secondo piano, con avanzamento file per file."""
+
+    def __init__(self, file, uscita, profilo, imp, formato, fermati):
+        super().__init__()
+        self.args = (file, uscita, profilo, imp, formato)
+        self.fermati = fermati
+        self.segnali = _SegnaliSerie()
+
+    @Slot()
+    def run(self):
+        file, uscita, profilo, imp, formato = self.args
+        try:
+            ris = serie.elabora_tutti(file, uscita, profilo, imp, formato,
+                                      avanzamento=lambda *a: self.segnali.passo.emit(*a),
+                                      fermati=self.fermati)
+        except Exception as e:
+            self.segnali.errore.emit(str(e))
+        else:
+            self.segnali.finito.emit(ris)
 
 
 class Lavoro(QRunnable):
@@ -198,6 +228,10 @@ class Finestra(QMainWindow):
         self.schede.setDocumentMode(True)
         self.schede.addTab(self._scheda_riferimento(), "Riferimento")
         self.schede.addTab(self._scheda_elabora(), "Elabora")
+        self.uscita_serie_scelta = False
+        self.lavoro_serie = None
+        self.schede.addTab(self._scheda_serie(), "Serie")
+        self.schede.currentChanged.connect(lambda _i: self._aggiorna_serie())
 
         self.lbl_stato = _label("", "stato")
 
@@ -532,6 +566,210 @@ class Finestra(QMainWindow):
         self.cursore_estratto.valueChanged.connect(self._estratto_mosso)
         self._abilita_ascolto()
         return w
+
+    # ------------------------------------------------------------------
+    # scheda Serie
+    def _scheda_serie(self):
+        self.cartella_serie = None
+        self.uscita_serie = None
+        self.file_serie = []
+        self.ferma_serie = False
+
+        self.btn_cartella = QPushButton("Scegli cartella…")
+        self.btn_cartella.setObjectName("primario")
+        self.lbl_cartella = _label("Nessuna cartella", "nomefile", True)
+        self.lbl_cartella_info = _label("Tutti i file audio della cartella (non delle sottocartelle)", "etichetta")
+        nomi = QVBoxLayout()
+        nomi.setSpacing(2)
+        nomi.addWidget(self.lbl_cartella)
+        nomi.addWidget(self.lbl_cartella_info)
+        r1 = QHBoxLayout()
+        r1.addWidget(self.btn_cartella)
+        r1.addSpacing(8)
+        r1.addLayout(nomi, 1)
+
+        self.btn_uscita = QPushButton("Cartella di uscita…")
+        self.lbl_uscita_serie = _label("", "etichetta", True)
+        self.combo_formato_serie = QComboBox()
+        self.combo_formato_serie.addItem("Come l'originale", None)
+        for i in range(self.combo_formato.count()):
+            self.combo_formato_serie.addItem(self.combo_formato.itemText(i), self.combo_formato.itemData(i))
+        r2 = QHBoxLayout()
+        r2.addWidget(self.btn_uscita)
+        r2.addWidget(self.lbl_uscita_serie, 1)
+        r2.addWidget(_label("FORMATO", "etichetta"))
+        r2.addWidget(self.combo_formato_serie)
+
+        alto_l = QVBoxLayout()
+        alto_l.setSpacing(10)
+        alto_l.addLayout(r1)
+        alto_l.addWidget(_separatore())
+        alto_l.addLayout(r2)
+        alto = _scheda(alto_l)
+
+        self.tab_serie = QTableWidget(0, 3)
+        self.tab_serie.setHorizontalHeaderLabels(["File", "Stato", "Risultato"])
+        self.tab_serie.verticalHeader().setVisible(False)
+        self.tab_serie.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tab_serie.setSelectionMode(QTableWidget.NoSelection)
+        self.tab_serie.setShowGrid(False)
+        intest = self.tab_serie.horizontalHeader()
+        intest.setSectionResizeMode(0, QHeaderView.Stretch)
+        intest.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        intest.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        lista = QVBoxLayout()
+        lista.addWidget(_label("File da elaborare", "sezione"))
+        lista.addWidget(self.tab_serie, 1)
+        centro = _scheda(lista)
+
+        self.lbl_imp_serie = _label("", "etichetta", True)
+        self.barra_serie = QProgressBar()
+        self.barra_serie.setRange(0, 1)
+        self.barra_serie.setValue(0)
+        self.barra_serie.setTextVisible(True)
+        self.barra_serie.setFormat("%v di %m")
+        self.btn_avvia_serie = QPushButton("Elabora tutti")
+        self.btn_avvia_serie.setObjectName("primario")
+        self.btn_ferma_serie = QPushButton("Ferma")
+        self.btn_ferma_serie.setEnabled(False)
+        r3 = QHBoxLayout()
+        r3.addWidget(self.barra_serie, 1)
+        r3.addWidget(self.btn_ferma_serie)
+        r3.addWidget(self.btn_avvia_serie)
+        basso_l = QVBoxLayout()
+        basso_l.addWidget(self.lbl_imp_serie)
+        basso_l.addLayout(r3)
+        basso = _scheda(basso_l)
+
+        lay = QVBoxLayout()
+        lay.setContentsMargins(0, 10, 0, 0)
+        lay.setSpacing(12)
+        lay.addWidget(alto)
+        lay.addWidget(centro, 1)
+        lay.addWidget(basso)
+        w = QWidget()
+        w.setLayout(lay)
+
+        self.btn_cartella.clicked.connect(self.scegli_cartella_serie)
+        self.btn_uscita.clicked.connect(self.scegli_uscita_serie)
+        self.btn_avvia_serie.clicked.connect(self.avvia_serie)
+        self.btn_ferma_serie.clicked.connect(self._ferma_serie)
+        return w
+
+    def _riassunto_impostazioni(self):
+        imp = self._impostazioni()
+        if self.profilo is None:
+            return ("Nessun riferimento: si applicano solo volume e limiter "
+                    "(tetto %.1f dBTP)." % imp["tetto_db"])
+        parti = ["riferimento «%s»" % (self.profilo.get("brano") or "profilo"),
+                 "EQ %d%% (%s)" % (imp["eq_quantita"] * 100, eq_match.DETTAGLI[imp["eq_dettaglio"]][0].lower()),
+                 "stereo %d%%%s" % (imp["stereo_quantita"] * 100, ", bassi in mono" if imp["bassi_mono"] else "")]
+        if imp["calore_quantita"] > 0:
+            parti.append("calore %d%% (%s)" % (imp["calore_quantita"] * 100,
+                                               calore.CARATTERI[imp["calore_carattere"]].lower()))
+        ob = catena.lufs_obiettivo(imp, self.profilo)
+        parti.append("volume %s" % ("invariato" if ob is None else "%.1f LUFS" % ob))
+        parti.append("tetto %.1f dBTP" % imp["tetto_db"])
+        return "Impostazioni della scheda Elabora: " + ", ".join(parti) + "."
+
+    def _aggiorna_serie(self):
+        self.lbl_imp_serie.setText(self._riassunto_impostazioni())
+        pronto = bool(self.file_serie) and self.uscita_serie is not None
+        if not self.btn_ferma_serie.isEnabled():
+            self.btn_avvia_serie.setEnabled(pronto)
+
+    def scegli_cartella_serie(self):
+        cartella = QFileDialog.getExistingDirectory(self, "Cartella con i file da elaborare")
+        if not cartella:
+            return
+        self.cartella_serie = cartella
+        self.file_serie = serie.trova_file(cartella)
+        self.lbl_cartella.setText(cartella)
+        self.lbl_cartella_info.setText("%d file audio trovati" % len(self.file_serie))
+        if self.uscita_serie is None or not self.uscita_serie_scelta:
+            self.uscita_serie = os.path.join(cartella, "AudioOptimizer")
+            self.uscita_serie_scelta = False
+        self.lbl_uscita_serie.setText(self.uscita_serie)
+        self.tab_serie.setRowCount(len(self.file_serie))
+        for i, p in enumerate(self.file_serie):
+            self.tab_serie.setItem(i, 0, QTableWidgetItem(os.path.basename(p)))
+            self.tab_serie.setItem(i, 1, QTableWidgetItem("in attesa"))
+            self.tab_serie.setItem(i, 2, QTableWidgetItem(""))
+        self.barra_serie.setRange(0, max(1, len(self.file_serie)))
+        self.barra_serie.setValue(0)
+        self._aggiorna_serie()
+
+    def scegli_uscita_serie(self):
+        cartella = QFileDialog.getExistingDirectory(self, "Cartella dove salvare i file elaborati",
+                                                    self.uscita_serie or "")
+        if cartella:
+            self.uscita_serie = cartella
+            self.uscita_serie_scelta = True
+            self.lbl_uscita_serie.setText(cartella)
+            self._aggiorna_serie()
+
+    def avvia_serie(self):
+        if not self.file_serie or self.uscita_serie is None:
+            return
+        self.ferma_serie = False
+        self.btn_avvia_serie.setEnabled(False)
+        self.btn_ferma_serie.setEnabled(True)
+        for b in (self.btn_cartella, self.btn_uscita, self.btn_apri, self.btn_salva,
+                  self.btn_analizza, self.btn_apri_profilo):
+            b.setEnabled(False)
+        for i in range(self.tab_serie.rowCount()):
+            self.tab_serie.item(i, 1).setText("in attesa")
+            self.tab_serie.item(i, 2).setText("")
+        self.barra_serie.setValue(0)
+        lavoro = LavoroSerie(list(self.file_serie), self.uscita_serie, self.profilo,
+                             self._impostazioni(), self.combo_formato_serie.currentData(),
+                             lambda: self.ferma_serie)
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.passo.connect(self._passo_serie)
+        lavoro.segnali.finito.connect(self._fine_serie)
+        lavoro.segnali.errore.connect(self._fine_serie_errore)
+        self.lavoro_serie = lavoro
+        self.lbl_stato.setText("Elaborazione in serie…")
+        self.pool.start(lavoro)
+
+    def _ferma_serie(self):
+        self.ferma_serie = True
+        self.btn_ferma_serie.setEnabled(False)
+        self.lbl_stato.setText("Mi fermo dopo il file in corso…")
+
+    def _passo_serie(self, i, totale, _percorso, stato, testo):
+        c = tema.colori()
+        it = self.tab_serie.item(i, 1)
+        it.setText(stato)
+        colore = {"fatto": c["verde"], "errore": c["rosso"], "in corso": c["accento"]}.get(stato)
+        if colore:
+            it.setForeground(QColor(colore))
+        self.tab_serie.item(i, 2).setText(testo)
+        self.tab_serie.item(i, 2).setToolTip(testo)
+        if stato in ("fatto", "errore"):
+            self.barra_serie.setValue(i + 1)
+        else:
+            self.tab_serie.scrollToItem(it)
+
+    def _fine_serie(self, risultati):
+        self.lavoro_serie = None
+        fatti = sum(1 for r in risultati if r[1])
+        errori = sum(1 for r in risultati if not r[1])
+        self.btn_ferma_serie.setEnabled(False)
+        self._libero("")
+        self.btn_cartella.setEnabled(True)
+        self.btn_uscita.setEnabled(True)
+        self._aggiorna_serie()
+        testo = "Serie finita: %d file elaborati" % fatti
+        if errori:
+            testo += ", %d con errori" % errori
+        if len(risultati) < len(self.file_serie):
+            testo += " (fermata prima della fine)"
+        self.lbl_stato.setText(testo + "  ·  " + self.uscita_serie)
+
+    def _fine_serie_errore(self, messaggio):
+        self._fine_serie([])
+        QMessageBox.critical(self, NOME_APP, messaggio)
 
     # ------------------------------------------------------------------
     # lavori in secondo piano
