@@ -1,7 +1,9 @@
 """EQ match: equalizzazione che avvicina la curva di un file a quella del riferimento.
 
-La correzione è la differenza tra le curve Mid (entrambe riportate a 0 dB sulla
-media tra 100 Hz e 10 kHz, così conta solo il timbro e non il volume),
+La correzione è la differenza tra le curve Mid misurate sulle parti forti
+(se entrambi i profili le hanno, altrimenti su tutto il brano), entrambe
+riportate a 0 dB sulla media tra 100 Hz e 10 kHz, così conta solo il timbro
+e non il volume; la differenza viene
 ammorbidita, limitata e applicata con un filtro FIR a fase lineare, uguale su
 tutti i canali. Dopo il filtro il volume (LUFS) torna quello dell'originale.
 """
@@ -42,10 +44,12 @@ def _liscia(valori, ottave):
 
 def correzione(profilo_rif, profilo_file, dettaglio="medio", quantita=1.0):
     """Restituisce (frequenze, correzione_db, rif_norm, file_norm)."""
+    import analisi
+    forti = analisi.usa_forti(profilo_rif, profilo_file)
     n = min(len(profilo_rif["frequenze"]), len(profilo_file["frequenze"]))
     f = np.asarray(profilo_rif["frequenze"][:n], dtype=float)
-    rif = normalizza(f, profilo_rif["mid_db"][:n])
-    fil = normalizza(f, profilo_file["mid_db"][:n])
+    rif = normalizza(f, analisi.dato(profilo_rif, "mid_db", forti)[:n])
+    fil = normalizza(f, analisi.dato(profilo_file, "mid_db", forti)[:n])
 
     d = rif - fil
     # dove nel file non c'è contenuto (es. MP3 tagliato in alto) non si alza

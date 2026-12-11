@@ -32,7 +32,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.12"
+VERSIONE = "0.13"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -965,16 +965,26 @@ class Finestra(QMainWindow):
         corr = p.get("correlazione")
         self.d_corr.imposta("-" if corr is None else "%.2f" % (round(corr, 2) + 0.0))
         a = p.get("parte_analizzata")
-        self.lbl_rif_analizzata.setText(
-            "" if a is None else "Analizzato il %d%% del brano (il silenzio non conta)" % round(a * 100))
+        pf = p.get("parte_forte")
+        if a is None:
+            testo = ""
+        elif pf is None:
+            testo = ("Analizzato il %d%% del brano. Profilo di una versione precedente: "
+                     "rianalizza il riferimento per usare le parti forti." % round(a * 100))
+        else:
+            testo = ("Analizzato il %d%% del brano (il silenzio non conta); EQ e stereo "
+                     "sulle parti forti: %d%%" % (round(a * 100), round(pf * 100)))
+        self.lbl_rif_analizzata.setText(testo)
         f = p["frequenze"]
-        zero = eq_match.normalizza(f, p["mid_db"])
-        side = [s - (m - z) for s, m, z in zip(p["side_db"], p["mid_db"], zero)]
+        mid = analisi.dato(p, "mid_db")
+        zero = eq_match.normalizza(f, mid)
+        side = [s - (m - z) for s, m, z in zip(analisi.dato(p, "side_db"), mid, zero)]
         self.grafico_rif.imposta(f, [
             {"nome": "Mid (centro)", "colore": c["accento"], "valori": list(zero)},
             {"nome": "Side (lati)", "colore": c["arancio"], "valori": side},
         ])
-        self.barre.imposta([(_etichetta_banda(b), b["larghezza"]) for b in p.get("bande_stereo", [])])
+        self.barre.imposta([(_etichetta_banda(b), b["larghezza"])
+                            for b in (analisi.dato(p, "bande_stereo") if "bande_stereo" in p else [])])
 
     def salva_profilo(self):
         if not self.profilo:
@@ -1050,9 +1060,11 @@ class Finestra(QMainWindow):
             return
         imp = self._impostazioni()
         g = catena.guadagni_stereo(imp, self.profilo, pf)
-        bande = pf["bande_stereo"]
+        forti = analisi.usa_forti(self.profilo, pf) if self.profilo else True
+        bande = analisi.dato(pf, "bande_stereo", forti)
         ris = stereo.risultato_bande(bande, g) if g is not None else bande
-        rif = {(b["da"], b["a"]): b["larghezza"] for b in (self.profilo or {}).get("bande_stereo", [])}
+        bande_rif = analisi.dato(self.profilo, "bande_stereo", forti) if self.profilo else []
+        rif = {(b["da"], b["a"]): b["larghezza"] for b in bande_rif}
         self.barre_confronto.imposta([
             (_etichetta_banda(b), b["larghezza"], r["larghezza"], rif.get((b["da"], b["a"])))
             for b, r in zip(bande, ris)])
@@ -1125,7 +1137,7 @@ class Finestra(QMainWindow):
         if self.profilo is None:
             f = pf["frequenze"]
             self.grafico_el.imposta(f, [{"nome": "File", "colore": c["grigio_curva"],
-                                         "valori": list(eq_match.normalizza(f, pf["mid_db"]))}])
+                                         "valori": list(eq_match.normalizza(f, analisi.dato(pf, "mid_db")))}])
             self.grafico_corr.svuota()
             return
         quanto = self._quantita() if self.int_eq.isChecked() else 0.0

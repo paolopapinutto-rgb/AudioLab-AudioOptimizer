@@ -4,6 +4,9 @@ Misura:
 - curva di frequenza media (Mid e Side), ammorbidita a 1/3 di ottava,
   su punti a 1/12 di ottava tra 20 Hz e 20 kHz; le parti di silenzio
   non vengono contate;
+- la stessa curva e l'ampiezza stereo misurate solo sulle parti forti del
+  brano (drop, ritornelli: zone di qualche secondo sopra la media), come fa
+  Matchering: intro, break e finali non spostano la correzione;
 - ampiezza stereo per bande (rapporto Side/Mid) e correlazione L/R;
 - loudness integrato (LUFS, ITU-R BS.1770), true peak, picco, RMS e
   crest factor.
@@ -30,6 +33,9 @@ _HOP = 4096
 _BLOCCO_FRAME = 256          # frame elaborati insieme (limita la memoria)
 _SILENZIO_ASSOLUTO_DB = -60  # frame più bassi di così: silenzio
 _SILENZIO_RELATIVO_DB = 40   # o più bassi di così rispetto alle parti forti
+_FORTI_SECONDI = 3.0         # finestra che decide se una zona è forte
+_FORTI_MINIMO = 0.10         # parti forti sotto il 10% del brano analizzato:
+_FORTI_MINIMO_S = 3.0        # o sotto 3 secondi: si usa tutto il brano
 
 
 def _db(x, minimo=1e-20):
@@ -56,14 +62,29 @@ def _frame(x, inizio, quanti):
     return sliding_window_view(seg, _N_FFT)[::_HOP][:quanti]
 
 
+def _parti_forti(energie, validi, sr):
+    """Frame delle zone forti: energia media su qualche secondo sopra la media
+    (in potenza) delle parti non silenziose. Se sono troppo poche, tutte."""
+    from scipy.ndimage import uniform_filter1d
+    k = max(1, int(round(_FORTI_SECONDI * sr / _HOP)))
+    media_mobile = uniform_filter1d(energie, size=k, mode="nearest")
+    soglia = float(np.mean(media_mobile[validi]))
+    forti = validi & (media_mobile >= soglia)
+    quanti = int(np.sum(forti))
+    if quanti < _FORTI_MINIMO * np.sum(validi) or quanti * _HOP < _FORTI_MINIMO_S * sr:
+        return validi.copy()
+    return forti
+
+
 def _spettri(sx, dx, sr):
-    """Potenza media per bin di Mid e Side, solo sui frame non silenziosi."""
+    """Potenza media per bin di Mid e Side, sui frame non silenziosi e sulle
+    sole parti forti. Restituisce (freq, pm, ps, pm_forti, ps_forti, validi, forti)."""
     n = len(sx)
     n_frame = max(1, 1 + (n - _N_FFT) // _HOP) if n >= _N_FFT else 1
     finestra = np.hanning(_N_FFT).astype(np.float32)
     norm = 1.0 / (np.sum(finestra ** 2) * _N_FFT)
 
-    # 1) energia di ogni frame (per escludere il silenzio)
+    # 1) energia di ogni frame (per escludere il silenzio e trovare le parti forti)
     energie = np.empty(n_frame)
     for i in range(0, n_frame, _BLOCCO_FRAME):
         q = min(_BLOCCO_FRAME, n_frame - i)
@@ -76,27 +97,37 @@ def _spettri(sx, dx, sr):
     validi = (edb > _SILENZIO_ASSOLUTO_DB) & (edb > forte - _SILENZIO_RELATIVO_DB)
     if not np.any(validi):
         validi[:] = True
+    forti = _parti_forti(energie, validi, sr)
 
-    # 2) spettri medi
+    # 2) spettri medi (tutto il brano e parti forti nello stesso passaggio)
     pm = np.zeros(_N_FFT // 2 + 1)
     ps = np.zeros(_N_FFT // 2 + 1)
-    conta = 0
+    pm_f = np.zeros(_N_FFT // 2 + 1)
+    ps_f = np.zeros(_N_FFT // 2 + 1)
+    conta = conta_f = 0
     for i in range(0, n_frame, _BLOCCO_FRAME):
         q = min(_BLOCCO_FRAME, n_frame - i)
         sel = validi[i:i + q]
         if not np.any(sel):
             continue
+        sel_f = forti[i:i + q][sel]
         fs = _frame(sx, i, q)[sel]
         fd = _frame(dx, i, q)[sel]
-        m = (fs + fd) * 0.5 * finestra
-        s = (fs - fd) * 0.5 * finestra
-        pm += np.sum(np.abs(np.fft.rfft(m, axis=1)) ** 2, axis=0)
-        ps += np.sum(np.abs(np.fft.rfft(s, axis=1)) ** 2, axis=0)
+        m2 = np.abs(np.fft.rfft((fs + fd) * 0.5 * finestra, axis=1)) ** 2
+        s2 = np.abs(np.fft.rfft((fs - fd) * 0.5 * finestra, axis=1)) ** 2
+        pm += np.sum(m2, axis=0)
+        ps += np.sum(s2, axis=0)
+        if np.any(sel_f):
+            pm_f += np.sum(m2[sel_f], axis=0)
+            ps_f += np.sum(s2[sel_f], axis=0)
         conta += int(np.sum(sel))
+        conta_f += int(np.sum(sel_f))
     pm *= norm / conta
     ps *= norm / conta
+    pm_f *= norm / max(conta_f, 1)
+    ps_f *= norm / max(conta_f, 1)
     freq = np.fft.rfftfreq(_N_FFT, 1.0 / sr)
-    return freq, pm, ps, validi
+    return freq, pm, ps, pm_f, ps_f, validi, forti
 
 
 def _curva(freq, potenza, centri):
@@ -174,7 +205,7 @@ def analizza(audio, sr, nome_brano=""):
         audio = audio[:, None]
     sx, dx = _stereo(audio)
 
-    freq, pm, ps, validi = _spettri(sx, dx, sr)
+    freq, pm, ps, pm_f, ps_f, validi, forti = _spettri(sx, dx, sr)
     centri = FREQUENZE[FREQUENZE < sr / 2.0]
 
     picco = float(np.max(np.abs(audio))) if len(audio) else 0.0
@@ -198,6 +229,7 @@ def analizza(audio, sr, nome_brano=""):
         "canali": int(audio.shape[1]),
         "durata": r(len(audio) / sr),
         "parte_analizzata": r(float(np.mean(validi)), 3),
+        "parte_forte": r(float(np.mean(forti)), 3),
         "lufs": r(_lufs(audio, sr)),
         "true_peak_db": r(_db(_true_peak(audio) ** 2)),
         "picco_db": r(_db(picco ** 2)),
@@ -208,7 +240,24 @@ def analizza(audio, sr, nome_brano=""):
         "frequenze": [round(float(f), 2) for f in centri],
         "mid_db": [round(float(v), 2) for v in _curva(freq, pm, centri)],
         "side_db": [round(float(v), 2) for v in _curva(freq, ps, centri)],
+        "bande_stereo_forti": _larghezze(freq, pm_f, ps_f, sr),
+        "mid_db_forti": [round(float(v), 2) for v in _curva(freq, pm_f, centri)],
+        "side_db_forti": [round(float(v), 2) for v in _curva(freq, ps_f, centri)],
     }
+
+
+def usa_forti(*profili):
+    """True se tutti i profili hanno le misure sulle parti forti (profili
+    creati dalla 0.13 in poi): solo allora si confrontano quelle."""
+    return all(p is not None and "mid_db_forti" in p for p in profili)
+
+
+def dato(profilo, chiave, forti=True):
+    """mid_db, side_db o bande_stereo: la versione delle parti forti se c'è
+    (e `forti` è vero), altrimenti quella di tutto il brano."""
+    if forti and (chiave + "_forti") in profilo:
+        return profilo[chiave + "_forti"]
+    return profilo[chiave]
 
 
 def salva_profilo(profilo, percorso, versione_app=""):

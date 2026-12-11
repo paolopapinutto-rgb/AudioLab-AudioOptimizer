@@ -6,7 +6,7 @@ Si analizza una volta il brano di riferimento e si salva un **profilo**; il prof
 
 ## Funzioni previste
 
-- **Analisi del riferimento** e salvataggio del profilo: curva di equalizzazione, ampiezza stereo per bande, loudness (LUFS) e picchi
+- **Analisi del riferimento** e salvataggio del profilo: curva di equalizzazione, ampiezza stereo per bande, loudness (LUFS) e picchi; EQ e stereo si confrontano sulle parti forti del brano
 - **EQ match** con curva ammorbidita e cursore "quanto applicare" (0-100%)
 - **Loudness**: uscita allo stesso LUFS del riferimento, con limiter
 - **Ampiezza stereo per bande** (Mid/Side)
@@ -62,6 +62,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.10 - pulsante Aggiorna (scarica e installa l'app nuova)
 - 0.11 - interruttori per accendere e spegnere equalizzazione, ampiezza stereo e calore
 - 0.12 - limiter più trasparente (clipper morbido + release adattivo), opzione Non schiacciare, indicatore del limiter
+- 0.13 - EQ e ampiezza stereo misurati sulle parti forti del brano (intro e break non spostano la correzione)
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

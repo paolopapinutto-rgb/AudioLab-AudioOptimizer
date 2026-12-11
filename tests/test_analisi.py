@@ -118,3 +118,54 @@ def test_brano_lungo_memoria_e_tempo():
     print("10 minuti analizzati in %.1f s" % dt)
     assert p["lufs"] is not None
     assert dt < 120
+
+
+def _intro_scura_e_drop(secondi_intro=40, secondi_drop=15):
+    """Intro lunga e scura (stessi bassi del drop, niente alti: più bassa di volume)
+    seguita da un drop forte e brillante."""
+    from scipy.signal import butter, sosfilt
+    sos = butter(4, 300, "lowpass", fs=SR, output="sos")
+    intro = sosfilt(sos, _rumore(secondi_intro, livello=0.2), axis=0).astype(np.float32)
+    drop = _rumore(secondi_drop, livello=0.2)
+    return np.concatenate([intro, drop]), drop
+
+
+def test_parti_forti_seguono_il_drop():
+    brano, drop = _intro_scura_e_drop()
+    p = analisi.analizza(brano, SR)
+    p_drop = analisi.analizza(drop, SR)
+    f = np.array(p["frequenze"])
+
+    def bassi_rispetto_ai_medi(v):
+        v = np.array(v)
+        return v[np.argmin(abs(f - 100))] - v[np.argmin(abs(f - 2000))]
+    giusto = bassi_rispetto_ai_medi(p_drop["mid_db"])
+    # sulle parti forti la curva è quella del drop; su tutto il brano l'intro
+    # gonfia i bassi di parecchi dB
+    assert abs(bassi_rispetto_ai_medi(p["mid_db_forti"]) - giusto) < 1.0
+    assert bassi_rispetto_ai_medi(p["mid_db"]) - giusto > 3.0
+    assert p["parte_forte"] < 0.4
+    assert len(p["bande_stereo_forti"]) == len(p["bande_stereo"])
+
+
+def test_brano_uniforme_parti_forti_come_tutto():
+    p = analisi.analizza(_rumore(20), SR)
+    d = np.abs(np.array(p["mid_db_forti"]) - np.array(p["mid_db"]))
+    assert np.median(d) < 0.3
+
+
+def test_brano_corto_usa_tutto():
+    p = analisi.analizza(_rumore(2), SR)
+    assert p["mid_db_forti"] == p["mid_db"]
+
+
+def test_profilo_vecchio_senza_parti_forti():
+    import eq_match
+    brano, _ = _intro_scura_e_drop(10, 10)
+    p = analisi.analizza(brano, SR)
+    vecchio = {k: v for k, v in p.items() if not k.endswith("_forti") and k != "parte_forte"}
+    assert analisi.usa_forti(p, p) and not analisi.usa_forti(vecchio, p)
+    assert analisi.dato(vecchio, "mid_db") == p["mid_db"]
+    # con un profilo vecchio si confrontano le curve di tutto il brano
+    _, d, rif, fil = eq_match.correzione(vecchio, p)
+    assert np.allclose(rif, fil) and np.allclose(d, 0)

@@ -3,6 +3,7 @@
 Usata sia per il singolo file sia (più avanti) per l'elaborazione in serie.
 """
 
+import analisi
 import calore
 import eq_match
 import loudness
@@ -47,12 +48,15 @@ def guadagni_stereo(imp, profilo_rif, profilo_file):
     if profilo_rif is None:
         if not imp["bassi_mono"]:
             return None
-        bande_rif = profilo_file["bande_stereo"]  # solo bassi in mono
+        bande_file = profilo_file["bande_stereo"]
+        bande_rif = bande_file  # solo bassi in mono
         quantita = 0.0
     else:
-        bande_rif = profilo_rif["bande_stereo"]
+        forti = analisi.usa_forti(profilo_rif, profilo_file)
+        bande_rif = analisi.dato(profilo_rif, "bande_stereo", forti)
+        bande_file = analisi.dato(profilo_file, "bande_stereo", forti)
         quantita = imp["stereo_quantita"]
-    g = stereo.guadagni_bande(bande_rif, profilo_file["bande_stereo"], quantita, imp["bassi_mono"])
+    g = stereo.guadagni_bande(bande_rif, bande_file, quantita, imp["bassi_mono"])
     return g if abs(g).max() > 0.05 else None
 
 
