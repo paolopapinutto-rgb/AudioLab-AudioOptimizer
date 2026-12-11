@@ -21,6 +21,7 @@ PREDEFINITE = {
     "volume": "riferimento",   # riferimento / scelto / invariato
     "lufs_scelto": -14.0,
     "tetto_db": -1.0,
+    "non_schiacciare": True,
 }
 
 TETTI = [-0.1, -0.3, -0.5, -1.0, -1.5, -2.0]
@@ -79,7 +80,8 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp):
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
     lufs_ora = profilo_file.get("lufs") if not (info["stereo"] or info["calore"]) else None
     audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
-                                  lufs_attuale=lufs_ora)
+                                  lufs_attuale=lufs_ora,
+                                  non_schiacciare=imp.get("non_schiacciare", True))
     info.update(vol)
     return audio, info
 
@@ -110,4 +112,5 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
         if dopo is not None:
             lufs_brano = lufs_brano + (dopo - lufs_pezzo)
     return loudness.applica(pezzo, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
-                            lufs_attuale=lufs_brano, correggi=False)
+                            lufs_attuale=lufs_brano, correggi=False,
+                            non_schiacciare=imp.get("non_schiacciare", True))

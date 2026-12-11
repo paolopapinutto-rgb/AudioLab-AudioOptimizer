@@ -23,6 +23,7 @@ import ascolto  # noqa: E402
 import audio_io  # noqa: E402
 import calore  # noqa: E402
 import catena  # noqa: E402
+import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
 import eq_match  # noqa: E402
@@ -31,7 +32,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.11"
+VERSIONE = "0.12"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -480,8 +481,16 @@ class Finestra(QMainWindow):
         griglia.addWidget(self.spin_lufs, 1, 0)
         griglia.addWidget(self.combo_tetto, 1, 1)
         imp.addLayout(griglia)
+        self.chk_non_schiacciare = QCheckBox("Non schiacciare")
+        self.chk_non_schiacciare.setChecked(catena.PREDEFINITE["non_schiacciare"])
+        self.chk_non_schiacciare.setToolTip(
+            "Se per arrivare al volume il limiter dovesse lavorare più di %.0f dB, "
+            "il volume finale viene abbassato quanto basta" % loudness.MAX_SCHIACCIO)
+        imp.addWidget(self.chk_non_schiacciare)
         self.lbl_uscita = _label("", "etichetta", True)
         imp.addWidget(self.lbl_uscita)
+        self.lbl_limiter = _label("", "limiter", True)
+        imp.addWidget(self.lbl_limiter)
         imp.addStretch(1)
 
         contenuto = QWidget()
@@ -579,6 +588,7 @@ class Finestra(QMainWindow):
         self.gruppo_volume.buttonClicked.connect(lambda _b: self._aggiorna_volume())
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
+        self.chk_non_schiacciare.toggled.connect(lambda _c: self._aggiorna_volume())
         self.int_eq.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_anteprima()))
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
@@ -768,6 +778,8 @@ class Finestra(QMainWindow):
         ob = catena.lufs_obiettivo(imp, self.profilo)
         parti.append("volume %s" % ("invariato" if ob is None else "%.1f LUFS" % ob))
         parti.append("tetto %.1f dBTP" % imp["tetto_db"])
+        if imp["non_schiacciare"] and ob is not None:
+            parti.append("senza schiacciare")
         return "Impostazioni della scheda Elabora: " + ", ".join(parti) + "."
 
     def _aggiorna_serie(self):
@@ -1022,6 +1034,7 @@ class Finestra(QMainWindow):
             volume=_scelta(self.gruppo_volume, "riferimento"),
             lufs_scelto=self.spin_lufs.value(),
             tetto_db=self.combo_tetto.currentData(),
+            non_schiacciare=self.chk_non_schiacciare.isChecked(),
         )
 
     def _stereo_mosso(self, v):
@@ -1143,7 +1156,6 @@ class Finestra(QMainWindow):
         pezzo, self.inizio_estratto = catena.estratto(
             self.audio, self.frequenza, self.cursore_estratto.value())
         self.lbl_estratto.setText(_durata(self.inizio_estratto)[:-2])
-        import loudness
         self.lufs_a = loudness.misura_lufs(pezzo, self.frequenza)
         self.lettore.svuota("B")
         self.lettore.carica(self.frequenza, a=pezzo)
@@ -1182,18 +1194,36 @@ class Finestra(QMainWindow):
 
     @staticmethod
     def _calcola_b(gettone, pezzo, sr, profilo, profilo_file, imp):
-        import loudness
-        out, _ = catena.elabora_anteprima(pezzo, sr, profilo, profilo_file, imp)
-        return gettone, out, loudness.misura_lufs(out, sr)
+        out, info = catena.elabora_anteprima(pezzo, sr, profilo, profilo_file, imp)
+        return gettone, out, loudness.misura_lufs(out, sr), info
 
     def _b_pronto(self, risultato):
-        gettone, out, lufs_b = risultato
+        gettone, out, lufs_b, info = risultato
         if gettone != self.gettone_b:
             return  # nel frattempo sono cambiate le impostazioni
         self.lufs_b = lufs_b
+        self._mostra_limiter(info)
         self.lettore.carica(self.frequenza, b=out)
         self._aggiorna_guadagni()
         self._segna_b(True)
+
+    def _mostra_limiter(self, info):
+        if not info or "riduzione_tipica_db" not in info:
+            self.lbl_limiter.setText("")
+            return
+        c = tema.colori()
+        tip, mx = info["riduzione_tipica_db"], info["riduzione_max_db"]
+        if tip <= 1.5:
+            colore, giudizio = c["verde"], "trasparente"
+        elif tip <= loudness.MAX_SCHIACCIO + 0.2:
+            colore, giudizio = c["arancio"], "si sente un po'"
+        else:
+            colore, giudizio = c["rosso"], "schiaccia"
+        testo = ("<span style='color:%s'>●</span> Limiter sull'estratto: −%.1f dB nei punti forti, "
+                 "−%.1f dB sui picchi (%s)" % (colore, tip, mx, giudizio))
+        if info.get("abbassato_db", 0) > 0.05:
+            testo += "<br>Volume abbassato di %.1f dB per non schiacciare." % info["abbassato_db"]
+        self.lbl_limiter.setText(testo)
 
     def _aggiorna_guadagni(self):
         ga = gb = 1.0
@@ -1315,7 +1345,9 @@ class Finestra(QMainWindow):
             testo += "  ·  %.1f LUFS" % info["lufs"]
         testo += "  ·  picchi %.1f dBTP" % info["true_peak_db"]
         if info.get("riduzione_max_db", 0) > 0.1:
-            testo += "  ·  limiter fino a −%.1f dB" % info["riduzione_max_db"]
+            testo += "  ·  limiter −%.1f dB nei punti forti" % info.get("riduzione_tipica_db", 0)
+        if info.get("abbassato_db", 0) > 0.05:
+            testo += "  ·  volume abbassato di %.1f dB per non schiacciare" % info["abbassato_db"]
         self._libero(testo)
 
 

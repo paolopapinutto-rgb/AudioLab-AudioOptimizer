@@ -61,6 +61,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.9 - elaborazione in serie di una cartella
 - 0.10 - pulsante Aggiorna (scarica e installa l'app nuova)
 - 0.11 - interruttori per accendere e spegnere equalizzazione, ampiezza stereo e calore
+- 0.12 - limiter più trasparente (clipper morbido + release adattivo), opzione Non schiacciare, indicatore del limiter
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

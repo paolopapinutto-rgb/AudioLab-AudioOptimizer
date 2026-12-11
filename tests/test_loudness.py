@@ -79,3 +79,55 @@ def test_brano_lungo_veloce():
     print("10 minuti: %.1f s" % dt, info)
     assert info["true_peak_db"] <= -1.0 + 0.05
     assert dt < 120
+
+
+def _batteria(secondi=12):
+    """Colpi secchi (attacco di 2 ms) su un tappeto: come cassa e rullante."""
+    n = int(SR * secondi)
+    a = 0.05 * rng.standard_normal((n, 2))
+    t = np.arange(int(0.08 * SR)) / SR
+    colpo = (np.sin(2 * np.pi * 80 * t) * np.exp(-t * 35) +
+             0.6 * rng.standard_normal(len(t)) * np.exp(-t * 300))
+    inizi = list(range(SR // 4, n - len(t), SR // 2))
+    for i in inizi:
+        a[i:i + len(t)] += 0.7 * colpo[:, None]
+    return a.astype(np.float32), inizi
+
+
+def _attacchi_db(x, inizi):
+    """Livello medio (dB) dei primi 8 ms di ogni colpo."""
+    w = int(0.008 * SR)
+    v = [np.sqrt(np.mean(x[i:i + w].astype(np.float64) ** 2)) for i in inizi]
+    return 20 * np.log10(np.mean(v))
+
+
+def test_nuovo_limiter_conserva_gli_attacchi():
+    a, inizi = _batteria()
+    nuovo, i1 = loudness.applica(a, SR, lufs_voluto=-9.0, tetto_db=-1.0, clipper=True)
+    vecchio, i2 = loudness.applica(a, SR, lufs_voluto=-9.0, tetto_db=-1.0, clipper=False)
+    print("attacchi nuovo %.2f dB, senza clipper %.2f dB; riduzione %.1f / %.1f dB" % (
+        _attacchi_db(nuovo, inizi), _attacchi_db(vecchio, inizi),
+        i1["riduzione_max_db"], i2["riduzione_max_db"]))
+    assert abs(i1["lufs"] - i2["lufs"]) < 0.3            # stesso volume finale
+    assert i1["true_peak_db"] <= -1.0 + 0.05 and i2["true_peak_db"] <= -1.0 + 0.05
+    assert _attacchi_db(nuovo, inizi) > _attacchi_db(vecchio, inizi) + 0.5
+    assert i1["riduzione_max_db"] < i2["riduzione_max_db"] - 2.0
+
+
+def test_clipper_non_tocca_sotto_il_tetto():
+    t = np.arange(SR) / SR
+    x = (0.8 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)   # picco -1.9 dBFS
+    a = np.stack([x, x], axis=1)
+    out, info = loudness.applica(a, SR, lufs_voluto=None, tetto_db=-1.0)
+    assert np.array_equal(out, a) and info["riduzione_max_db"] == 0.0
+
+
+def test_non_schiacciare():
+    a, _ = _batteria()
+    pieno, ip = loudness.applica(a, SR, lufs_voluto=-6.0, tetto_db=-1.0, non_schiacciare=False)
+    sicuro, isic = loudness.applica(a, SR, lufs_voluto=-6.0, tetto_db=-1.0, non_schiacciare=True)
+    print("pieno", ip, "sicuro", isic)
+    assert isic["riduzione_tipica_db"] <= loudness.MAX_SCHIACCIO + 0.2
+    assert isic["abbassato_db"] > 0
+    assert isic["lufs"] < ip["lufs"]
+    assert isic["true_peak_db"] <= -1.0 + 0.05

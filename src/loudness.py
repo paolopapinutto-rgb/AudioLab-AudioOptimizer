@@ -1,16 +1,31 @@
 """Loudness e limiter.
 
-Porta il file al LUFS voluto e un limiter "true peak" (picchi misurati con
-sovracampionamento 4x) tiene i picchi sotto il tetto scelto, senza distorcere:
-il guadagno scende in anticipo (lookahead) e risale dolcemente (release).
+Porta il file al LUFS voluto tenendo i picchi veri (true peak, misurati con
+sovracampionamento 4x) sotto il tetto scelto, in due stadi:
+
+1. un limiter con anticipo (lookahead) breve e release adattivo (veloce dopo
+   un picco isolato, così il volume non "si siede"; lento sulle parti forti
+   continue, così non pompa) porta i picchi fino a CLIP_DB sopra il tetto;
+2. un clipper morbido sovracampionato toglie questi ultimi CLIP_DB solo alle
+   punte (quelle brevissime che l'orecchio non nota), così il limiter lavora
+   meno e i transienti restano aperti;
+3. un limiter di sicurezza ferma i piccoli sforamenti rimasti.
+
+Con "non schiacciare" il volume finale viene abbassato quanto basta perché il
+limiter non lavori più di MAX_SCHIACCIO dB nei punti forti.
 """
 
 import numpy as np
 
 SOVRACAMPIONAMENTO = 4
-LOOKAHEAD_MS = 5.0
-RELEASE_MS = 120.0
-BLOCCO = 32  # campioni per passo del release
+LOOKAHEAD_MS = 3.0
+RELEASE_VELOCE_MS = 40.0    # dopo un picco isolato
+RELEASE_LENTO_MS = 350.0    # sulle parti forti continue
+MEDIA_LENTA_MS = 60.0       # finestra che distingue picchi isolati da parti continue
+BLOCCO = 32                 # campioni per passo del release
+CLIP_DB = 2.0               # dB che il clipper può togliere alle punte
+GINOCCHIO_DB = 1.0          # il clipper comincia ad agire 1 dB sotto il tetto
+MAX_SCHIACCIO = 3.0         # "non schiacciare": limiter al massimo 3 dB nei punti forti
 
 
 def misura_lufs(audio, sr):
@@ -52,6 +67,41 @@ def true_peak_db(audio):
     return 20 * np.log10(max(p, 1e-12))
 
 
+def _clipper(audio, tetto_lin):
+    """Clipper morbido sovracampionato: sotto il ginocchio non tocca niente, sopra
+    piega le punte con una curva morbida verso il tetto."""
+    from scipy.signal import resample_poly
+    a = tetto_lin * 10 ** (-GINOCCHIO_DB / 20.0)
+    c = tetto_lin
+    out = np.empty_like(audio)
+    n = len(audio)
+    passo, bordo = 1 << 17, 64
+    for i in range(0, n, passo):
+        pa, pb = max(0, i - bordo), min(n, i + passo + bordo)
+        up = resample_poly(audio[pa:pb].astype(np.float64), SOVRACAMPIONAMENTO, 1, axis=0)
+        ax = np.abs(up)
+        sopra = ax > a
+        if np.any(sopra):
+            up[sopra] = np.sign(up[sopra]) * (a + (c - a) * np.tanh((ax[sopra] - a) / (c - a)))
+        giu = resample_poly(up, 1, SOVRACAMPIONAMENTO, axis=0)[: pb - pa]
+        q = min(passo, n - i)
+        out[i:i + q] = giu[i - pa:i - pa + q]
+    return out
+
+
+def _release(gb, sr, ms):
+    coef = 1.0 - np.exp(-BLOCCO / (sr * ms / 1000.0))
+    rel = np.empty(len(gb))
+    attuale = 1.0
+    for i in range(len(gb)):
+        attuale = attuale + (1.0 - attuale) * coef
+        v = gb[i]
+        if v < attuale:
+            attuale = v
+        rel[i] = attuale
+    return rel
+
+
 def _guadagno_limiter(picchi, tetto_lin, sr):
     """Guadagno per campione (<= 1) che tiene picchi * guadagno <= tetto."""
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
@@ -66,33 +116,31 @@ def _guadagno_limiter(picchi, tetto_lin, sr):
     g = uniform_filter1d(h, size=L, origin=(L - 1) // 2, mode="nearest")
     g = np.minimum(g, h)  # sicurezza numerica
 
-    # release: a blocchi, il guadagno risale verso 1 con costante RELEASE_MS
+    # release adattivo, a blocchi
     nb = (n + BLOCCO - 1) // BLOCCO
     pad = nb * BLOCCO - n
     gb = np.pad(g, (0, pad), constant_values=1.0).reshape(nb, BLOCCO).min(axis=1)
-    coef = 1.0 - np.exp(-BLOCCO / (sr * RELEASE_MS / 1000.0))
-    rel = np.empty(nb)
-    attuale = 1.0
-    for i in range(nb):
-        v = gb[i]
-        attuale = attuale + (1.0 - attuale) * coef
-        if v < attuale:
-            attuale = v
-        rel[i] = attuale
+    veloce = _release(gb, sr, RELEASE_VELOCE_MS)
+    # i picchi isolati spariscono nella media: la parte lenta segue solo le zone forti continue
+    k = max(1, int(sr * MEDIA_LENTA_MS / 1000.0 / BLOCCO))
+    media = uniform_filter1d(gb, size=k, mode="nearest")
+    lento = _release(media, sr, RELEASE_LENTO_MS)
+    rel = np.minimum(veloce, lento)
     centri = np.arange(nb) * BLOCCO + BLOCCO / 2.0
     rel_campioni = np.interp(np.arange(n), centri, rel)
     return np.minimum(g, rel_campioni)
 
 
-def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, correggi=True):
-    """Porta l'audio a `lufs_voluto` (None = volume invariato) con il limiter.
+def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, correggi=True,
+            non_schiacciare=False, clipper=True):
+    """Porta l'audio a `lufs_voluto` (None = volume invariato) con clipper e limiter.
 
     Con `correggi` il guadagno viene ritoccato finché il LUFS misurato sull'audio
     elaborato è quello voluto (per un estratto si usa False: il guadagno è quello
     calcolato sul brano intero tramite `lufs_attuale`).
 
     Restituisce (audio, info) con info = dict(lufs, true_peak_db, guadagno_db,
-    riduzione_max_db).
+    riduzione_max_db, riduzione_tipica_db, abbassato_db).
     """
     audio = np.asarray(audio, dtype=np.float32)
     if audio.ndim == 1:
@@ -105,21 +153,44 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
     if lufs_voluto is not None and lufs_attuale is not None:
         guadagno_db = lufs_voluto - lufs_attuale
 
-    picchi = picchi_veri(audio)
+    picchi_orig = picchi_veri(audio)
     out = audio
-    riduzione = 0.0
-    for _ in range(3):
+    riduzione = tipica = abbassato = 0.0
+    for _ in range(6):
         g_lin = 10 ** (guadagno_db / 20.0)
-        g = _guadagno_limiter(picchi * g_lin, tetto, sr)
-        riduzione = float(-20 * np.log10(max(float(np.min(g)), 1e-12)))
-        out = (audio * (g * g_lin)[:, None]).astype(np.float32)
-        if lufs_voluto is None or not correggi:
+        picchi = picchi_orig * g_lin
+        x = audio if g_lin == 1.0 else (audio * np.float32(g_lin)).astype(np.float32)
+        if clipper and float(np.max(picchi)) > tetto:
+            # 1) limiter fino a CLIP_DB sopra il tetto  2) clipper  3) sicurezza
+            g1 = _guadagno_limiter(picchi, tetto * 10 ** (CLIP_DB / 20.0), sr)
+            x = _clipper(x * g1[:, None], tetto).astype(np.float32)
+            g3 = _guadagno_limiter(picchi_veri(x), tetto, sr)
+            g = g3
+            g_tot = g1 * g3
+        else:
+            g = _guadagno_limiter(picchi, tetto, sr)
+            g_tot = g
+        rid = -20 * np.log10(np.maximum(g_tot, 1e-12))
+        riduzione = float(np.max(rid))
+        tipica = float(np.percentile(rid, 99))
+        out = (x * g[:, None]).astype(np.float32)
+        if lufs_voluto is None:
+            break
+        if non_schiacciare and tipica > MAX_SCHIACCIO + 0.1:
+            meno = min(tipica - MAX_SCHIACCIO, 6.0)
+            guadagno_db -= meno
+            abbassato += meno
+            continue
+        if not correggi:
             break
         ottenuto = misura_lufs(out, sr)
         # con molta limitazione il LUFS esce più basso: si corregge (max +3 dB)
         if ottenuto is None or abs(ottenuto - lufs_voluto) < 0.2:
             break
-        guadagno_db += float(np.clip(lufs_voluto - ottenuto, -3.0, 3.0))
+        correzione = float(np.clip(lufs_voluto - ottenuto, -3.0, 3.0))
+        if abbassato > 0 and correzione > 0:
+            break  # già abbassato per non schiacciare: non si rialza
+        guadagno_db += correzione
 
     # controllo finale: il guadagno variabile può spostare di poco i picchi veri
     tp = true_peak_db(out)
@@ -131,4 +202,6 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
         "true_peak_db": tp,
         "guadagno_db": guadagno_db,
         "riduzione_max_db": riduzione,
+        "riduzione_tipica_db": tipica,
+        "abbassato_db": abbassato,
     }
