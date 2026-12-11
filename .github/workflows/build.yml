@@ -4,6 +4,20 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Compila anche Mac (Intel e Apple Silicon)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+# una compilazione alla volta: quella nuova aspetta che finisca la precedente
+concurrency:
+  group: compila
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -62,10 +76,19 @@ jobs:
         with:
           name: AudioOptimizer_Windows
           path: AudioOptimizer_Windows.zip
+          retention-days: 7
+
+      - name: Pubblica in "Versione di sviluppo"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip
 
   mac:
     name: Mac ${{ matrix.label }}
     needs: test
+    # solo su richiesta: Actions -> Run workflow -> "Compila anche Mac"
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mac }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -117,3 +140,9 @@ jobs:
         with:
           name: AudioOptimizer_Mac_${{ matrix.label }}
           path: AudioOptimizer_Mac_${{ matrix.label }}.zip
+          retention-days: 7
+
+      - name: Pubblica in "Versione di sviluppo"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/pubblica_sviluppo.sh "AudioOptimizer_Mac_${{ matrix.label }}.zip"
