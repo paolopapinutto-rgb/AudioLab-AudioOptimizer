@@ -14,7 +14,7 @@ import sys
 
 BASE_VERSIONE = 1
 LINK_COMPLETO = ("https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/"
-                 "releases/download/sviluppo/AudioOptimizer_Windows.zip")
+                 "releases/tag/sviluppo")
 MODULI_APP = ("main", "audio_io", "analisi", "eq_match", "grafico", "tema")
 
 sys.dont_write_bytecode = True
@@ -36,8 +36,19 @@ class _CercaApp(importlib.abc.MetaPathFinder):
 
 
 def _cartella_programma():
+    """Cartella che contiene il programma (e la cartella `app`).
+
+    Windows: la cartella di AudioOptimizer.exe.
+    Mac: la cartella che contiene AudioOptimizer.app (fuori dal pacchetto,
+    così l'aggiornamento non tocca l'app firmata).
+    """
     if getattr(sys, "frozen", False):
-        return os.path.dirname(os.path.abspath(sys.executable))
+        exe = os.path.abspath(sys.executable)
+        parti = exe.split(os.sep)
+        for i in range(len(parti) - 1, 0, -1):
+            if parti[i].endswith(".app") and parti[i + 1:i + 3] == ["Contents", "MacOS"]:
+                return os.sep.join(parti[:i]) or os.sep
+        return os.path.dirname(exe)
     return os.path.dirname(os.path.abspath(__file__))
 
 

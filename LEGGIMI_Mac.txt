@@ -1,0 +1,30 @@
+AudioLab - AudioOptimizer (Mac)
+===============================
+
+Installazione:
+1. Estrai lo zip: ottieni la cartella "AudioOptimizer".
+2. Spostala col Finder dove vuoi tenerla (per esempio in Applicazioni o in
+   Documenti), trascinandola: è importante spostarla prima del primo avvio,
+   altrimenti macOS avvia l'app da una posizione temporanea e gli
+   aggiornamenti della cartella "app" non vengono visti.
+3. Primo avvio: tasto destro su AudioOptimizer.app -> Apri -> Apri
+   (l'app non è firmata da Apple).
+
+La cartella AudioOptimizer ha due parti:
+- la BASE: AudioOptimizer.app (Python, Qt, librerie, FFmpeg). Si scarica una
+  volta sola; cambia raramente.
+- l'APP: la cartella "app", accanto ad AudioOptimizer.app, con il codice del
+  programma. Cambia a ogni aggiornamento e pesa pochi KB.
+
+Aggiornare (solo app):
+1. Scarica AudioOptimizer_App.zip dalla pagina "Versione di sviluppo":
+   https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/tag/sviluppo
+2. Chiudi AudioOptimizer.
+3. Estrai lo zip e sostituisci la cartella "app" dentro la cartella
+   AudioOptimizer con quella nuova.
+
+In alto a destra nel programma vedi "versione ... · base ...". Se compare
+"copia interna", la cartella "app" non viene trovata (vedi il punto 2
+dell'installazione).
+
+Licenza: GPL-3.0 (vedi LICENSE.txt).
