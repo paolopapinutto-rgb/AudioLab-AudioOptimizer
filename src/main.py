@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audio_io  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.1"
+VERSIONE = "0.1.1"
 
 
 class _Segnali(QObject):
@@ -61,6 +61,7 @@ class Finestra(QMainWindow):
         self.frequenza = None
         self.info = None
         self.pool = QThreadPool.globalInstance()
+        self.lavoro = None  # lavoro in corso: tenuto finché non è finito
 
         self.btn_apri = QPushButton("Apri file audio…")
         self.btn_salva = QPushButton("Salva…")
@@ -114,7 +115,15 @@ class Finestra(QMainWindow):
         self.btn_apri.setEnabled(False)
         self.btn_salva.setEnabled(False)
 
+    def _avvia(self, lavoro, quando_finito):
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.finito.connect(quando_finito)
+        lavoro.segnali.errore.connect(self._errore)
+        self.lavoro = lavoro
+        self.pool.start(lavoro)
+
     def _libero(self, testo=""):
+        self.lavoro = None
         self.lbl_stato.setText(testo)
         self.btn_apri.setEnabled(True)
         self.btn_salva.setEnabled(self.audio is not None)
@@ -132,10 +141,7 @@ class Finestra(QMainWindow):
         if not percorso:
             return
         self._occupato("Lettura in corso…")
-        lavoro = Lavoro(audio_io.leggi, percorso)
-        lavoro.segnali.finito.connect(self._aperto)
-        lavoro.segnali.errore.connect(self._errore)
-        self.pool.start(lavoro)
+        self._avvia(Lavoro(audio_io.leggi, percorso), self._aperto)
 
     def _aperto(self, risultato):
         self.audio, self.frequenza, self.info = risultato
@@ -176,12 +182,18 @@ class Finestra(QMainWindow):
             QMessageBox.warning(self, NOME_APP, "Scegli un nome diverso dal file originale.")
             return
         self._occupato("Salvataggio in corso…")
-        lavoro = Lavoro(
-            audio_io.scrivi, percorso, self.audio, self.frequenza, k, self.info["percorso"]
+        self._avvia(
+            Lavoro(self._scrivi, percorso, self.audio, self.frequenza, k, self.info["percorso"]),
+            self._salvato,
         )
-        lavoro.segnali.finito.connect(lambda _: self._libero("Salvato: %s" % percorso))
-        lavoro.segnali.errore.connect(self._errore)
-        self.pool.start(lavoro)
+
+    @staticmethod
+    def _scrivi(percorso, audio, frequenza, formato, originale):
+        audio_io.scrivi(percorso, audio, frequenza, formato, originale)
+        return percorso
+
+    def _salvato(self, percorso):
+        self._libero("Salvato: %s" % percorso)
 
 
 def verifica(file_risultato):
