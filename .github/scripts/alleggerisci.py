@@ -62,6 +62,13 @@ def main(radice):
                 togli(p, conto)
             elif base == "translations" and n.endswith(".qm") and not n.endswith("_it.qm"):
                 togli(p, conto)
+    # collegamenti (symlink) rimasti senza destinazione: sul Mac la firma li rifiuta
+    for r, dirs, files in os.walk(radice):
+        for n in dirs + files:
+            p = os.path.join(r, n)
+            if os.path.islink(p) and not os.path.exists(p):
+                os.remove(p)
+                print("collegamento orfano tolto:", p)
     print("Spazio risparmiato: %.1f MB" % (conto[0] / 1048576))
 
 
