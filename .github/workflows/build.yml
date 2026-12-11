@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+env:
+  # moduli del programma (cartella src): vanno anche dentro la base come copia interna
+  MODULI_APP: main audio_io analisi eq_match grafico tema
+
 # una compilazione alla volta: quella nuova aspetta che finisca la precedente
 concurrency:
   group: compila
@@ -54,35 +58,64 @@ jobs:
       - name: Test su Windows
         run: python -m pytest tests -q -rs -s
 
-      - name: Crea AudioOptimizer (cartella)
-        run: python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer --paths src --add-binary "bin/ffmpeg.exe;." src/main.py
+      # base: exe di avvio con Python, Qt, librerie, FFmpeg e una copia interna del programma
+      - name: Crea la base (cartella)
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer \
+            --paths src $(for m in $MODULI_APP; do echo --hidden-import $m; done) \
+            --hidden-import scipy.interpolate --hidden-import scipy.ndimage \
+            --add-binary "bin/ffmpeg.exe;." base/avvio.py
+
+      # app: il codice del programma, nella cartella app accanto all'exe
+      - name: Aggiungi la cartella app
+        shell: bash
+        run: |
+          mkdir -p dist/AudioOptimizer/app
+          cp src/*.py dist/AudioOptimizer/app/
 
       - name: Prova dell'app compilata
         shell: pwsh
         run: |
-          Start-Process -FilePath dist/AudioOptimizer/AudioOptimizer.exe -ArgumentList "--verifica","verifica.txt" -Wait
+          $exe = "dist/AudioOptimizer/AudioOptimizer.exe"
+          Start-Process -FilePath $exe -ArgumentList "--verifica","verifica.txt" -Wait
           Get-Content verifica.txt
           if (-not (Select-String -Path verifica.txt -Pattern "^ok$" -Quiet)) { throw "Prova non riuscita" }
+          Start-Process -FilePath $exe -ArgumentList "--versione","versione.txt" -Wait
+          Get-Content versione.txt
+          if (-not (Select-String -Path versione.txt -Pattern "^origine cartella app$" -Quiet)) { throw "La cartella app non viene usata" }
+          # senza cartella app deve partire la copia interna
+          Move-Item dist/AudioOptimizer/app app_da_parte
+          Start-Process -FilePath $exe -ArgumentList "--versione","versione2.txt" -Wait
+          Get-Content versione2.txt
+          if (-not (Select-String -Path versione2.txt -Pattern "^origine interna$" -Quiet)) { throw "La copia interna non parte" }
+          Move-Item app_da_parte dist/AudioOptimizer/app
 
-      - name: Pacchetto
+      - name: Pacchetti
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force pacchetto | Out-Null
           Copy-Item -Recurse dist/AudioOptimizer pacchetto/AudioOptimizer
           Copy-Item LICENSE pacchetto/AudioOptimizer/LICENSE.txt
+          Copy-Item LEGGIMI.txt pacchetto/AudioOptimizer/LEGGIMI.txt
           Compress-Archive -Path pacchetto/* -DestinationPath AudioOptimizer_Windows.zip -Force
+          # solo aggiornamento: la cartella app
+          Compress-Archive -Path dist/AudioOptimizer/app -DestinationPath AudioOptimizer_App.zip -Force
+          Get-Item AudioOptimizer_Windows.zip, AudioOptimizer_App.zip | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
           name: AudioOptimizer_Windows
-          path: AudioOptimizer_Windows.zip
+          path: |
+            AudioOptimizer_Windows.zip
+            AudioOptimizer_App.zip
           retention-days: 7
 
       - name: Pubblica in "Versione di sviluppo"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip
+        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip AudioOptimizer_App.zip
 
   mac:
     name: Mac ${{ matrix.label }}
@@ -121,7 +154,11 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --name AudioOptimizer \
             --osx-bundle-identifier it.audiolab.audiooptimizer \
-            --paths src --add-binary "bin/ffmpeg:." src/main.py
+            --paths src $(for m in $MODULI_APP; do echo --hidden-import $m; done) \
+            --hidden-import scipy.interpolate --hidden-import scipy.ndimage \
+            --add-binary "bin/ffmpeg:." base/avvio.py
+          mkdir -p dist/AudioOptimizer.app/Contents/MacOS/app
+          cp src/*.py dist/AudioOptimizer.app/Contents/MacOS/app/
 
       - name: Prova dell'app compilata
         run: |

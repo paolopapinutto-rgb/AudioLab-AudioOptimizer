@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Carica un file nella pre-release "sviluppo" (link fisso), spostando il tag
-# sul commit appena compilato. Uso: pubblica_sviluppo.sh FILE
+# Carica i file nella pre-release "sviluppo" (link fisso), spostando il tag
+# sul commit appena compilato. Uso: pubblica_sviluppo.sh FILE [FILE...]
 set -euo pipefail
-FILE="$1"
 TAG=sviluppo
 REPO="$GITHUB_REPOSITORY"
 VERSIONE=$(grep -m1 '^VERSIONE = ' src/main.py | cut -d'"' -f2)
+BASE_MINIMA=$(grep -m1 '^BASE_MINIMA = ' src/main.py | sed 's/[^0-9]*\([0-9]*\).*/\1/')
+BASE=$(grep -m1 '^BASE_VERSIONE = ' base/avvio.py | sed 's/[^0-9]*\([0-9]*\).*/\1/')
 # ora di Roma (su Windows il bash di GitHub non conosce i fusi orari)
 if [ "${RUNNER_OS:-}" = "Windows" ]; then
   QUANDO=$(pwsh -NoProfile -Command "[System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'W. Europe Standard Time').ToString('dd/MM/yyyy HH:mm')" | tr -d '\r')
@@ -21,7 +22,13 @@ else
   gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
 fi
 
-NOTE="Ultima versione compilata dal ramo main: **$VERSIONE** (commit $BREVE, $QUANDO).
+URL="https://github.com/$REPO/releases/download/$TAG"
+NOTE="Ultima versione compilata dal ramo main: **App $VERSIONE**, richiede **base $BASE_MINIMA** (commit $BREVE, $QUANDO).
+
+**Hai già la base $BASE_MINIMA o più nuova?** (la vedi in alto a destra nel programma: «versione … · base …»)
+Scarica solo [AudioOptimizer_App.zip]($URL/AudioOptimizer_App.zip) (pochi KB) ed estrailo dentro la cartella AudioOptimizer, sostituendo i file della cartella app.
+
+**Prima installazione o base più vecchia:** scarica il pacchetto completo [AudioOptimizer_Windows.zip]($URL/AudioOptimizer_Windows.zip) (contiene la base $BASE e l'app $VERSIONE).
 
 Versione di prova, aggiornata automaticamente a ogni modifica. Non è una versione ufficiale."
 
@@ -30,5 +37,7 @@ if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
 else
   gh release create "$TAG" -R "$REPO" --prerelease --title "Versione di sviluppo" --notes "$NOTE" --verify-tag >/dev/null
 fi
-gh release upload "$TAG" "$FILE" -R "$REPO" --clobber
-echo "Pubblicato: https://github.com/$REPO/releases/download/$TAG/$(basename "$FILE")"
+for FILE in "$@"; do
+  gh release upload "$TAG" "$FILE" -R "$REPO" --clobber
+  echo "Pubblicato: https://github.com/$REPO/releases/download/$TAG/$(basename "$FILE")"
+done

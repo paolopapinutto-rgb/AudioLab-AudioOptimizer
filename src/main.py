@@ -23,7 +23,8 @@ import tema  # noqa: E402
 from grafico import BarreStereo, GraficoCorrezione, GraficoCurve  # noqa: E402
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.3"
+VERSIONE = "0.4"
+BASE_MINIMA = 1  # versione minima della base (exe) necessaria a questo codice
 
 
 class _Segnali(QObject):
@@ -129,7 +130,10 @@ class Finestra(QMainWindow):
         intestazione = QHBoxLayout()
         intestazione.addLayout(titoli)
         intestazione.addStretch(1)
-        intestazione.addWidget(_label("versione %s" % VERSIONE, "etichetta"))
+        testo_versione = "versione %s" % VERSIONE
+        if os.environ.get("AUDIOOPTIMIZER_BASE"):
+            testo_versione += "  ·  base %s" % os.environ["AUDIOOPTIMIZER_BASE"]
+        intestazione.addWidget(_label(testo_versione, "etichetta"))
 
         self.schede = QTabWidget()
         self.schede.setDocumentMode(True)
@@ -623,7 +627,7 @@ def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--verifica":
         verifica(sys.argv[2])
         return
-    app = QApplication(sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(NOME_APP)
     tema.applica(app)
     f = Finestra()

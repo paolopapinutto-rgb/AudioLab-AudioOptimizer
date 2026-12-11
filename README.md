@@ -29,6 +29,15 @@ Le versioni compilate vengono prodotte automaticamente con GitHub Actions.
 - pyloudnorm (misura LUFS secondo ITU-R BS.1770)
 - FFmpeg (lettura e scrittura dei formati audio): incluso nelle versioni compilate; avviando dal codice viene usato quello di imageio-ffmpeg
 
+## Base e app
+
+Il programma compilato è diviso in due parti:
+
+- **base** (`base/avvio.py`, numero in `BASE_VERSIONE`): l'exe con Python, Qt, librerie, FFmpeg e una copia interna del programma. Si scarica una volta sola.
+- **app** (`src/`, versione in `VERSIONE`): il codice del programma, nella cartella `app` accanto all'exe. Gli aggiornamenti normali sono solo questa cartella (`AudioOptimizer_App.zip`).
+
+Ogni app dichiara in `BASE_MINIMA` la base di cui ha bisogno: se serve una libreria nuova si aumenta `BASE_VERSIONE` nella base e `BASE_MINIMA` nell'app.
+
 ## Avvio dal codice sorgente
 
 ```
@@ -43,6 +52,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.1 - apertura e salvataggio in tutti i formati
 - 0.2 - analisi del riferimento e profilo
 - 0.3 - EQ match (fase lineare) e nuova interfaccia, tema chiaro/scuro automatico
+- 0.4 - programma diviso in base (scaricata una volta) e app (aggiornamenti leggeri)
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 
