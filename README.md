@@ -30,6 +30,15 @@ Le versioni compilate vengono prodotte automaticamente con GitHub Actions.
 - pyloudnorm (misura LUFS secondo ITU-R BS.1770)
 - FFmpeg (lettura e scrittura dei formati audio): incluso nelle versioni compilate; avviando dal codice viene usato quello di imageio-ffmpeg
 
+## Guida
+
+La guida in italiano è in [src/Guida_AudioOptimizer.pdf](src/Guida_AudioOptimizer.pdf) e si apre dal programma (Informazioni → Apri la guida). Si rigenera con:
+
+```
+QT_QPA_PLATFORM=offscreen python strumenti/guida/immagini.py /tmp/guida_img
+python strumenti/guida/crea_guida.py /tmp/guida_img src/Guida_AudioOptimizer.pdf
+```
+
 ## Base e app
 
 Il programma compilato è diviso in due parti:
@@ -69,6 +78,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 0.17 - ampiezza stereo con precisione Bande o Fine (curva dei lati a 1/2 ottava)
 - **1.0** - prima versione ufficiale (Windows, Mac Intel e Mac Apple Silicon)
 - 1.1 - finestra Informazioni e Impostazioni (tema, riapri riferimento, ricorda regolazioni e cartelle, controllo aggiornamenti)
+- 1.2 - guida PDF in italiano ([src/Guida_AudioOptimizer.pdf](src/Guida_AudioOptimizer.pdf)), apribile da Informazioni
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 

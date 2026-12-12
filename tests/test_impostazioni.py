@@ -94,3 +94,14 @@ def test_finestra_informazioni(impostazioni_temp):
     d.chk_aggiorna.setChecked(True)
     assert f.imp.get("controlla_aggiornamenti") is True
     d.close()
+
+
+def test_guida_presente_e_apribile(impostazioni_temp):
+    import finestra_info
+    import main
+    p = finestra_info.percorso_guida()
+    assert p and p.endswith("Guida_AudioOptimizer.pdf") and os.path.getsize(p) > 100_000
+    with open(p, "rb") as f:
+        assert f.read(5) == b"%PDF-"
+    d = finestra_info.FinestraInfo(main.Finestra(), "1.2", "2", main.impostazioni.Impostazioni())
+    assert d.btn_guida.isEnabled()

@@ -87,7 +87,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/AudioOptimizer/app
-          cp src/*.py src/*.png dist/AudioOptimizer/app/
+          cp src/*.py src/*.png src/*.pdf dist/AudioOptimizer/app/
 
       - name: Prova dell'app compilata
         shell: pwsh
@@ -194,7 +194,7 @@ jobs:
         run: |
           mkdir -p pacchetto/AudioOptimizer/app
           ditto dist/AudioOptimizer.app pacchetto/AudioOptimizer/AudioOptimizer.app
-          cp src/*.py src/*.png pacchetto/AudioOptimizer/app/
+          cp src/*.py src/*.png src/*.pdf pacchetto/AudioOptimizer/app/
           cp LEGGIMI_Mac.txt pacchetto/AudioOptimizer/LEGGIMI.txt
           cp LICENSE pacchetto/AudioOptimizer/LICENSE.txt
 
