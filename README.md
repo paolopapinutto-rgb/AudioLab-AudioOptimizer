@@ -48,7 +48,7 @@ python src/main.py
 
 ## Stato
 
-In sviluppo. Si procede un passo alla volta, con una compilazione e una prova dopo ciascun passo.
+Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, con una compilazione e una prova dopo ciascun passo.
 
 - 0.1 - apertura e salvataggio in tutti i formati
 - 0.2 - analisi del riferimento e profilo
@@ -67,8 +67,9 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.15 - l'estratto di ascolto parte dai 30 secondi più forti (pulsante «Più forte»)
 - 0.16 - uscita senza limiter (volume esatto in WAV 32 bit float, altrimenti picchi sotto il tetto)
 - 0.17 - ampiezza stereo con precisione Bande o Fine (curva dei lati a 1/2 ottava)
+- **1.0** - prima versione ufficiale (Windows e Mac Intel)
 
-Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
+Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 
 ## Licenza
 

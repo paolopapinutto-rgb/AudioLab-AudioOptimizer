@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
 # Carica i file nella pre-release "sviluppo" (link fisso), spostando il tag
 # sul commit appena compilato. Uso: pubblica_sviluppo.sh FILE [FILE...]
+# Se la compilazione parte da un tag v… (es. v1.0), pubblica invece la release
+# ufficiale con le note di NOTE_RELEASE.md.
 set -euo pipefail
-TAG=sviluppo
 REPO="$GITHUB_REPOSITORY"
+if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [[ "${GITHUB_REF_NAME:-}" == v* ]]; then
+  TAG="$GITHUB_REF_NAME"
+  if ! gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+    gh release create "$TAG" -R "$REPO" --verify-tag --title "AudioOptimizer ${TAG#v}" \
+      --notes-file NOTE_RELEASE.md >/dev/null || true   # due lavori insieme: lo crea il primo
+  fi
+  for FILE in "$@"; do
+    for prova in 1 2 3 4 5; do
+      if gh release upload "$TAG" "$FILE" -R "$REPO" --clobber; then break; fi
+      [ "$prova" = 5 ] && exit 1
+      sleep 10
+      gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" \
+        --verify-tag --title "AudioOptimizer ${TAG#v}" --notes-file NOTE_RELEASE.md >/dev/null || true
+    done
+    echo "Pubblicato: https://github.com/$REPO/releases/download/$TAG/$(basename "$FILE")"
+  done
+  exit 0
+fi
+TAG=sviluppo
 VERSIONE=$(grep -m1 '^VERSIONE = ' src/main.py | cut -d'"' -f2)
 BASE_MINIMA=$(grep -m1 '^BASE_MINIMA = ' src/main.py | sed 's/[^0-9]*\([0-9]*\).*/\1/')
 BASE=$(grep -m1 '^BASE_VERSIONE = ' base/avvio.py | sed 's/[^0-9]*\([0-9]*\).*/\1/')

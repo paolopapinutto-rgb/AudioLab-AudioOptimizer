@@ -3,6 +3,7 @@ name: Compila AudioOptimizer
 on:
   push:
     branches: [main]
+    tags: ["v*"]          # un tag v1.0, v1.1… pubblica la release ufficiale
   workflow_dispatch:
     inputs:
       mac:
@@ -27,7 +28,7 @@ env:
 
 # una compilazione alla volta: una modifica nuova ferma quella in corso
 concurrency:
-  group: compila
+  group: compila-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
