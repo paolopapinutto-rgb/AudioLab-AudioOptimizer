@@ -81,6 +81,8 @@ def _foglio_stile(c):
     QLabel#nomefile { font-size: 14px; font-weight: 600; }
     QLabel#avviso { color: %(arancio)s; }
     QLabel#controlli { color: %(arancio)s; font-size: 12px; }
+    QLabel#crediti { font-size: 12px; }
+    QDialog { background: %(sfondo)s; }
     QLabel#limiter { color: %(testo)s; font-size: 12px; }
     QLabel#stato { color: %(testo2)s; padding: 2px 4px; }
     QLabel#tempo { font-size: 15px; font-weight: 600; min-width: 110px; }
@@ -176,10 +178,11 @@ def _foglio_stile(c):
     """ % c
 
 
-def applica(app):
-    """Applica il tema chiaro o scuro secondo il sistema."""
+def applica(app, modo="auto"):
+    """Applica il tema: "auto" segue il sistema, oppure "chiaro" / "scuro"."""
     global _attuale
-    c = SCURO if scuro_di_sistema() else CHIARO
+    scuro = scuro_di_sistema() if modo not in ("chiaro", "scuro") else modo == "scuro"
+    c = SCURO if scuro else CHIARO
     _attuale = dict(c)
 
     app.setStyle("Fusion")

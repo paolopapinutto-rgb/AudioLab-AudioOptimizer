@@ -28,12 +28,14 @@ import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
 import eq_match  # noqa: E402
+import finestra_info  # noqa: E402
+import impostazioni  # noqa: E402
 import tema  # noqa: E402
 from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve,  # noqa: E402
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.0"
+VERSIONE = "1.1"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -198,6 +200,7 @@ class Finestra(QMainWindow):
         self.resize(1120, 800)
         self.setMinimumSize(980, 700)
 
+        self.imp = impostazioni.Impostazioni()
         self.profilo = None
         self.percorso_riferimento = None
         self.audio = None
@@ -243,6 +246,11 @@ class Finestra(QMainWindow):
         self.btn_aggiorna.clicked.connect(self.controlla_aggiornamenti)
         intestazione.addSpacing(10)
         intestazione.addWidget(self.btn_aggiorna)
+        self.btn_info = QPushButton("ⓘ  Informazioni")
+        self.btn_info.setObjectName("piccolo")
+        self.btn_info.setToolTip("Versione, guida, crediti e impostazioni")
+        self.btn_info.clicked.connect(lambda: self.mostra_info())
+        intestazione.addWidget(self.btn_info)
 
         self.schede = QTabWidget()
         self.schede.setDocumentMode(True)
@@ -266,6 +274,7 @@ class Finestra(QMainWindow):
         centro.setLayout(layout)
         self.setCentralWidget(centro)
         self._libero("Benvenuto! Inizia analizzando un brano di riferimento, o apri un profilo salvato.")
+        self._ripristina_avvio()
 
     # ------------------------------------------------------------------
     # scheda Riferimento
@@ -694,6 +703,108 @@ class Finestra(QMainWindow):
             QApplication.quit()
 
     # ------------------------------------------------------------------
+    # informazioni e impostazioni
+    def mostra_info(self, scheda=0):
+        cartella = os.path.dirname(os.path.abspath(__file__))
+        d = finestra_info.FinestraInfo(self, VERSIONE, os.environ.get("AUDIOOPTIMIZER_BASE", ""),
+                                       self.imp, os.path.join(cartella, "icona_256.png"), scheda)
+        d.tema_cambiato.connect(self.cambia_tema)
+        d.ripristina_predefinite.connect(self.ripristina_predefinite)
+        d.exec()
+
+    def cambia_tema(self, modo=None):
+        tema.applica(QApplication.instance(), modo or self.imp.get("tema"))
+        self.aggiorna_tema()
+
+    def _regolazioni_correnti(self):
+        d = {k: v for k, v in self._impostazioni().items() if k != "uscita_float"}
+        d["formato"] = self.combo_formato.currentData()
+        d["formato_serie"] = self.combo_formato_serie.currentData()
+        return d
+
+    def _applica_regolazioni(self, d):
+        imp = catena.impostazioni(**{k: v for k, v in d.items() if k in catena.PREDEFINITE})
+
+        def scegli(gruppo, chiave):
+            for b in gruppo.buttons():
+                b.setChecked(b.property("chiave") == chiave)
+
+        self.int_eq.setChecked(bool(imp["eq_attivo"]))
+        self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
+        self.int_calore.setChecked(bool(imp["calore_attivo"]))
+        self.int_limiter.setChecked(bool(imp["limiter"]))
+        self.cursore.setValue(int(round(float(imp["eq_quantita"]) * 100)))
+        self.cursore_stereo.setValue(int(round(float(imp["stereo_quantita"]) * 100)))
+        self.cursore_calore.setValue(int(round(float(imp["calore_quantita"]) * 100)))
+        scegli(self.gruppo_dettaglio, imp["eq_dettaglio"])
+        scegli(self.gruppo_precisione, imp["stereo_precisione"])
+        scegli(self.gruppo_calore, imp["calore_carattere"])
+        scegli(self.gruppo_volume, imp["volume"])
+        self.chk_bassi_mono.setChecked(bool(imp["bassi_mono"]))
+        self.chk_non_schiacciare.setChecked(bool(imp["non_schiacciare"]))
+        self.spin_lufs.setValue(float(imp["lufs_scelto"]))
+        i = self.combo_tetto.findData(float(imp["tetto_db"]))
+        if i >= 0:
+            self.combo_tetto.setCurrentIndex(i)
+        for combo, chiave in ((self.combo_formato, "formato"), (self.combo_formato_serie, "formato_serie")):
+            if chiave in d:
+                i = combo.findData(d[chiave])
+                if i >= 0:
+                    combo.setCurrentIndex(i)
+        self._aggiorna_avviso()
+        self._aggiorna_anteprima()
+        self._aggiorna_stereo()
+
+    def ripristina_predefinite(self):
+        self.imp.cancella_regolazioni()
+        self._applica_regolazioni(dict(catena.PREDEFINITE))
+        self.lbl_stato.setText("Regolazioni riportate ai valori predefiniti.")
+
+    def _ricorda_profilo(self):
+        try:
+            p = impostazioni.Impostazioni.file_ultimo_profilo()
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            analisi.salva_profilo(self.profilo, p, VERSIONE)
+        except Exception:
+            pass
+
+    def _ripristina_avvio(self):
+        if self.imp.get("ricorda_regolazioni"):
+            d = self.imp.regolazioni()
+            if d:
+                try:
+                    self._applica_regolazioni(d)
+                except Exception:
+                    pass
+        if self.imp.get("riapri_profilo"):
+            p = impostazioni.Impostazioni.file_ultimo_profilo()
+            if os.path.isfile(p):
+                try:
+                    self.profilo = analisi.apri_profilo(p)
+                    self._mostra_profilo()
+                    self._aggiorna_anteprima()
+                    self._aggiorna_volume()
+                    self._aggiorna_stereo()
+                    self._libero("Riaperto l'ultimo riferimento: %s" % (self.profilo.get("brano") or "profilo"))
+                except Exception:
+                    self.profilo = None
+        if self.imp.get("controlla_aggiornamenti") and aggiorna.cartella_programma():
+            QTimer.singleShot(2500, self._controllo_silenzioso)
+
+    def _controllo_silenzioso(self):
+        lavoro = Lavoro(aggiorna.controlla)
+        lavoro.setAutoDelete(False)
+        lavoro.segnali.finito.connect(self._esito_silenzioso)
+        self.lavoro_controllo = lavoro
+        self.pool.start(lavoro)
+
+    def _esito_silenzioso(self, info):
+        if aggiorna.versione_tupla(info["versione"]) > aggiorna.versione_tupla(VERSIONE):
+            self.btn_aggiorna.setText("Aggiorna ●")
+            self.lbl_stato.setText("È disponibile la versione %s: premi «Aggiorna» in alto a destra."
+                                   % info["versione"])
+
+    # ------------------------------------------------------------------
     # scheda Serie
     def _scheda_serie(self):
         self.cartella_serie = None
@@ -815,9 +926,11 @@ class Finestra(QMainWindow):
             self.btn_avvia_serie.setEnabled(pronto)
 
     def scegli_cartella_serie(self):
-        cartella = QFileDialog.getExistingDirectory(self, "Cartella con i file da elaborare")
+        cartella = QFileDialog.getExistingDirectory(self, "Cartella con i file da elaborare",
+                                                    self.imp.cartella("serie"))
         if not cartella:
             return
+        self.imp.ricorda_cartella("serie", cartella)
         self.cartella_serie = cartella
         self.file_serie = serie.trova_file(cartella)
         self.lbl_cartella.setText(cartella)
@@ -839,6 +952,7 @@ class Finestra(QMainWindow):
         cartella = QFileDialog.getExistingDirectory(self, "Cartella dove salvare i file elaborati",
                                                     self.uscita_serie or "")
         if cartella:
+            self.imp.ricorda_cartella("serie_uscita", cartella)
             self.uscita_serie = cartella
             self.uscita_serie_scelta = True
             self.lbl_uscita_serie.setText(cartella)
@@ -958,10 +1072,11 @@ class Finestra(QMainWindow):
     # Riferimento
     def analizza_riferimento(self):
         percorso, _ = QFileDialog.getOpenFileName(
-            self, "Brano di riferimento", "", self._filtro_audio()
+            self, "Brano di riferimento", self.imp.cartella("riferimento"), self._filtro_audio()
         )
         if not percorso:
             return
+        self.imp.ricorda_cartella("riferimento", percorso)
         self.percorso_riferimento = percorso
         self._occupato("Analisi del riferimento in corso…")
         self._avvia(Lavoro(self._esegui_analisi, percorso), self._analizzato)
@@ -977,6 +1092,7 @@ class Finestra(QMainWindow):
         self._aggiorna_anteprima()
         self._aggiorna_volume()
         self._aggiorna_stereo()
+        self._ricorda_profilo()
         self._libero("Analisi completata. Salva il profilo per riusarlo, poi passa a Elabora.")
 
     def _mostra_profilo(self):
@@ -1019,11 +1135,14 @@ class Finestra(QMainWindow):
             proposto = analisi.nome_profilo_proposto(self.percorso_riferimento)
         else:
             proposto = "profilo.profilo.json"
+        if self.imp.cartella("profili"):
+            proposto = os.path.join(self.imp.cartella("profili"), os.path.basename(proposto))
         percorso, _ = QFileDialog.getSaveFileName(
             self, "Salva profilo", proposto, "Profilo AudioOptimizer (*.profilo.json)"
         )
         if not percorso:
             return
+        self.imp.ricorda_cartella("profili", percorso)
         if not percorso.lower().endswith(".json"):
             percorso += ".profilo.json"
         try:
@@ -1035,10 +1154,12 @@ class Finestra(QMainWindow):
 
     def apri_profilo(self):
         percorso, _ = QFileDialog.getOpenFileName(
-            self, "Apri profilo", "", "Profilo AudioOptimizer (*.profilo.json *.json)"
+            self, "Apri profilo", self.imp.cartella("profili"),
+            "Profilo AudioOptimizer (*.profilo.json *.json)"
         )
         if not percorso:
             return
+        self.imp.ricorda_cartella("profili", percorso)
         try:
             self.profilo = analisi.apri_profilo(percorso)
         except (OSError, ValueError) as e:
@@ -1049,6 +1170,7 @@ class Finestra(QMainWindow):
         self._aggiorna_anteprima()
         self._aggiorna_volume()
         self._aggiorna_stereo()
+        self._ricorda_profilo()
         self._libero("Profilo aperto: %s" % percorso)
 
     # ------------------------------------------------------------------
@@ -1332,14 +1454,20 @@ class Finestra(QMainWindow):
 
     def closeEvent(self, e):
         self.lettore.chiudi()
+        try:
+            if self.imp.get("ricorda_regolazioni"):
+                self.imp.salva_regolazioni(self._regolazioni_correnti())
+        except Exception:
+            pass
         super().closeEvent(e)
 
     def apri(self):
         percorso, _ = QFileDialog.getOpenFileName(
-            self, "File da trattare", "", self._filtro_audio()
+            self, "File da trattare", self.imp.cartella("file"), self._filtro_audio()
         )
         if not percorso:
             return
+        self.imp.ricorda_cartella("file", percorso)
         self.btn_play.setChecked(False)
         self._occupato("Lettura e analisi del file…")
         self._avvia(Lavoro(self._leggi_e_analizza, percorso), self._aperto)
@@ -1391,11 +1519,14 @@ class Finestra(QMainWindow):
         tratta = (self.profilo is not None and imp["eq_quantita"] > 0) or \
             catena.lufs_obiettivo(imp, self.profilo) is not None
         proposto = base + ("_ottimizzato" if tratta else "_protetto") + est
+        if self.imp.cartella("salva"):
+            proposto = os.path.join(self.imp.cartella("salva"), os.path.basename(proposto))
         percorso, _ = QFileDialog.getSaveFileName(
             self, "Salva come", proposto, "%s (*%s)" % (descr, est)
         )
         if not percorso:
             return
+        self.imp.ricorda_cartella("salva", percorso)
         if not percorso.lower().endswith(est):
             percorso += est
         if os.path.abspath(percorso) == os.path.abspath(self.info["percorso"]):
@@ -1507,12 +1638,12 @@ def main():
     icona = icona_programma()
     if not icona.isNull():
         app.setWindowIcon(icona)
-    tema.applica(app)
+    tema.applica(app, impostazioni.Impostazioni().get("tema"))
     f = Finestra()
 
     def cambio_tema(*_):
-        tema.applica(app)
-        f.aggiorna_tema()
+        if f.imp.get("tema") == "auto":
+            f.cambia_tema("auto")
 
     try:
         QGuiApplication.styleHints().colorSchemeChanged.connect(cambio_tema)
