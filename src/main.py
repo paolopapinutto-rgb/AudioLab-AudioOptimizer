@@ -24,6 +24,7 @@ import audio_io  # noqa: E402
 import calore  # noqa: E402
 import catena  # noqa: E402
 import controlli  # noqa: E402
+import declick  # noqa: E402
 import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
@@ -35,7 +36,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.2"
+VERSIONE = "1.3"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -170,6 +171,15 @@ def _segmenti(genitore, voci, scelta):
         gruppo.addButton(b)
         riga.addWidget(b, 1)
     return gruppo, riga
+
+
+TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina dalle registrazioni da disco. "
+                         "Lavora per primo, prima dell'EQ.")
+
+
+def _clic(n):
+    """1248 -> "1.248 clic"; 1 -> "1 clic"."""
+    return "%s clic" % "{:,}".format(int(n)).replace(",", ".")
 
 
 def _scelta(gruppo, predefinita):
@@ -383,6 +393,26 @@ class Finestra(QMainWindow):
         imp = QVBoxLayout()
         imp.setSpacing(8)
 
+        # Restauro vinile
+        riga, self.int_restauro = _titolo_con_interruttore(
+            "Restauro vinile", catena.PREDEFINITE["restauro_attivo"],
+            "Accendi o spegni il declick per le registrazioni da disco")
+        imp.addLayout(riga)
+        imp.addWidget(_label("DECLICK · SENSIBILITÀ", "etichetta"))
+        self.gruppo_declick, segd = _segmenti(self, [
+            (k, declick.SENSIBILITA[k][0], t) for k, t in (
+                ("bassa", "Solo i clic più evidenti: la scelta più prudente"),
+                ("media", "Va bene per la maggior parte dei dischi"),
+                ("alta", "Anche i clic piccoli: per dischi molto rovinati"))
+        ], catena.PREDEFINITE["declick_sensibilita"])
+        imp.addLayout(segd)
+        self.lbl_clic = _label(TESTO_RESTAURO_SPENTO, "etichetta", True)
+        imp.addWidget(self.lbl_clic)
+
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
+
         # Equalizzazione
         riga, self.int_eq = _titolo_con_interruttore(
             "Equalizzazione", catena.PREDEFINITE["eq_attivo"], "Accendi o spegni l'EQ match")
@@ -565,6 +595,8 @@ class Finestra(QMainWindow):
         self.gruppo_ab, seg_ab = _segmenti(self, [
             ("A", "A  Originale", "Il file com'è adesso"),
             ("B", "B  Risultato", "Il file con le impostazioni attuali"),
+            ("C", "C  Rumore tolto", "Solo quello che il restauro vinile ha tolto: "
+                                     "devono sentirsi clic, non musica"),
         ], "B")
         self.lbl_tempo = _label("0:00 / 0:30", "tempo")
         self.chk_stesso_volume = QCheckBox("Stesso volume")
@@ -621,6 +653,8 @@ class Finestra(QMainWindow):
         self.int_eq.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_anteprima()))
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
+        self.int_restauro.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
+        self.gruppo_declick.buttonClicked.connect(lambda _b: self._aggiorna_restauro())
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
         self.cursore_calore.valueChanged.connect(
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
@@ -732,10 +766,12 @@ class Finestra(QMainWindow):
         self.int_eq.setChecked(bool(imp["eq_attivo"]))
         self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
+        self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
         self.int_limiter.setChecked(bool(imp["limiter"]))
         self.cursore.setValue(int(round(float(imp["eq_quantita"]) * 100)))
         self.cursore_stereo.setValue(int(round(float(imp["stereo_quantita"]) * 100)))
         self.cursore_calore.setValue(int(round(float(imp["calore_quantita"]) * 100)))
+        scegli(self.gruppo_declick, imp["declick_sensibilita"])
         scegli(self.gruppo_dettaglio, imp["eq_dettaglio"])
         scegli(self.gruppo_precisione, imp["stereo_precisione"])
         scegli(self.gruppo_calore, imp["calore_carattere"])
@@ -752,6 +788,7 @@ class Finestra(QMainWindow):
                 if i >= 0:
                     combo.setCurrentIndex(i)
         self._aggiorna_avviso()
+        self._aggiorna_restauro()
         self._aggiorna_anteprima()
         self._aggiorna_stereo()
 
@@ -1180,6 +1217,8 @@ class Finestra(QMainWindow):
 
     def _impostazioni(self):
         return catena.impostazioni(
+            restauro_attivo=self.int_restauro.isChecked(),
+            declick_sensibilita=_scelta(self.gruppo_declick, "media"),
             eq_attivo=self.int_eq.isChecked(),
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
@@ -1300,6 +1339,8 @@ class Finestra(QMainWindow):
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
+        for b in self.gruppo_declick.buttons():
+            b.setEnabled(self.int_restauro.isChecked())
         self._aggiorna_volume()
 
     def _aggiorna_anteprima(self):
@@ -1333,6 +1374,33 @@ class Finestra(QMainWindow):
         for w in [self.btn_play, self.cursore_estratto, self.chk_stesso_volume, self.btn_forte] + \
                 list(self.gruppo_ab.buttons()):
             w.setEnabled(c_e)
+        self._bottone_ab("C").setEnabled(c_e and self.int_restauro.isChecked())
+
+    def _bottone_ab(self, chiave):
+        for b in self.gruppo_ab.buttons():
+            if b.property("chiave") == chiave:
+                return b
+
+    def _aggiorna_restauro(self):
+        acceso = self.int_restauro.isChecked()
+        if not acceso:
+            self.lettore.svuota("C")
+            if self.lettore.scelta == "C":
+                self._bottone_ab("B").setChecked(True)
+                self.lettore.scegli("B")
+            self.lbl_clic.setText(TESTO_RESTAURO_SPENTO)
+        else:
+            self.lbl_clic.setText("Ascolta «C  Rumore tolto» per controllare: devono sentirsi "
+                                  "solo clic, non musica.")
+        self._abilita_ascolto()
+        self._programma_b()
+
+    def _mostra_restauro(self, info):
+        if not self.int_restauro.isChecked():
+            return
+        if info and "clic" in info:
+            self.lbl_clic.setText("Estratto di 30 s: %s riparati. Ascolta «C  Rumore tolto»: "
+                                  "devono sentirsi solo clic, non musica." % _clic(info["clic"]))
 
     def _estratto_mosso(self, v):
         self.lbl_estratto.setText(_durata(v)[:-2])
@@ -1362,9 +1430,9 @@ class Finestra(QMainWindow):
 
     def _segna_b(self, pronto):
         for b in self.gruppo_ab.buttons():
-            b.setMinimumWidth(118)
             if b.property("chiave") == "B":
                 b.setText("B  Risultato" if pronto else "B  Preparo…")
+            b.setMinimumWidth(max(118, b.fontMetrics().horizontalAdvance(b.text()) + 36))
 
     def _prepara_b(self):
         if self.audio is None:
@@ -1391,7 +1459,11 @@ class Finestra(QMainWindow):
             return  # nel frattempo sono cambiate le impostazioni
         self.lufs_b = lufs_b
         self._mostra_limiter(info)
-        self.lettore.carica(self.frequenza, b=out)
+        self._mostra_restauro(info)
+        rumore = (info or {}).get("rumore")
+        if rumore is None:
+            self.lettore.svuota("C")
+        self.lettore.carica(self.frequenza, b=out, c=rumore)
         self._aggiorna_guadagni()
         self._segna_b(True)
 
@@ -1548,6 +1620,8 @@ class Finestra(QMainWindow):
     def _salvato(self, risultato):
         percorso, info = risultato
         testo = "Salvato: %s" % os.path.basename(percorso)
+        if "clic" in info:
+            testo += "  ·  %s riparati" % _clic(info["clic"])
         if info.get("lufs") is not None:
             testo += "  ·  %.1f LUFS" % info["lufs"]
         testo += "  ·  picchi %.1f dBTP" % info["true_peak_db"]
@@ -1590,6 +1664,10 @@ def verifica(file_risultato):
         out, info = catena.elabora(rumore, sr, p_rif, p_rif, catena.impostazioni(volume="scelto",
                                                                               lufs_scelto=-9.0))
         righe.append("volume: %.1f LUFS, picchi %.1f dBTP" % (info["lufs"], info["true_peak_db"]))
+        sporco = np.tile(a, (3, 1)) * 0.5
+        sporco[sr // 2 + 7:sr // 2 + 11] += 0.4
+        _, n_clic = declick.applica(sporco, sr)
+        righe.append("declick: %d clic" % n_clic)
         import sounddevice
         righe.append("sounddevice %s" % sounddevice.__version__)
         righe.append("ok")

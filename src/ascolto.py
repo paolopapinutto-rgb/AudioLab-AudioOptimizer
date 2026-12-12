@@ -29,8 +29,8 @@ class Lettore:
         self._lock = threading.Lock()
         self._stream = None
         self._sr = None
-        self._buf = {"A": None, "B": None}
-        self._gain = {"A": 1.0, "B": 1.0}
+        self._buf = {"A": None, "B": None, "C": None}   # C = rumore tolto dal restauro
+        self._gain = {"A": 1.0, "B": 1.0, "C": 1.0}
         self.scelta = "B"
         self._prima = None      # sorgente da cui si sta sfumando
         self._sfuma = 0
@@ -38,8 +38,8 @@ class Lettore:
         self.in_riproduzione = False
 
     # --- dati ---
-    def carica(self, sr, a=None, b=None):
-        """Imposta gli estratti (None = lascia com'è). A e B devono avere la stessa lunghezza."""
+    def carica(self, sr, a=None, b=None, c=None):
+        """Imposta gli estratti (None = lascia com'è). A, B e C devono avere la stessa lunghezza."""
         with self._lock:
             if sr != self._sr:
                 self._chiudi_stream()
@@ -48,13 +48,15 @@ class Lettore:
                 self._buf["A"] = _stereo(a)
             if b is not None:
                 self._buf["B"] = _stereo(b)
+            if c is not None:
+                self._buf["C"] = _stereo(c)
             n = self.lunghezza()
             if n and self.pos >= n:
                 self.pos = 0
 
     def svuota(self, quale=None):
         with self._lock:
-            for k in ([quale] if quale else ["A", "B"]):
+            for k in ([quale] if quale else ["A", "B", "C"]):
                 self._buf[k] = None
 
     def pronto(self, quale):
@@ -64,9 +66,9 @@ class Lettore:
         lun = [len(b) for b in self._buf.values() if b is not None]
         return min(lun) if lun else 0
 
-    def imposta_guadagni(self, a=1.0, b=1.0):
+    def imposta_guadagni(self, a=1.0, b=1.0, c=None):
         with self._lock:
-            self._gain = {"A": float(a), "B": float(b)}
+            self._gain = {"A": float(a), "B": float(b), "C": float(a if c is None else c)}
 
     def scegli(self, quale):
         with self._lock:

@@ -70,6 +70,8 @@ def elabora_tutti(file, cartella_uscita, profilo, imp, formato=None,
             continue
         testo = "%s LUFS · %.1f dBTP" % (
             "-" if info.get("lufs") is None else "%.1f" % info["lufs"], info["true_peak_db"])
+        if "clic" in info:
+            testo += " · %d clic riparati" % info["clic"]
         if info.get("avvisi"):
             testo += "  ⚠ " + controlli.testo_breve(info["avvisi"])
         risultati.append((p, uscita, testo))
