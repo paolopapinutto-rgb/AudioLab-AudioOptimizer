@@ -81,6 +81,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.1 - finestra Informazioni e Impostazioni (tema, riapri riferimento, ricorda regolazioni e cartelle, controllo aggiornamenti)
 - 1.2 - guida PDF in italiano ([src/Guida_AudioOptimizer.pdf](src/Guida_AudioOptimizer.pdf)), apribile da Informazioni
 - 1.3 - restauro vinile: declick, ascolto «C  Rumore tolto» e contatore dei clic riparati
+- 1.3.1 - barra di avanzamento del salvataggio; tempo e «Stesso volume» nella riga dell'estratto
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 
