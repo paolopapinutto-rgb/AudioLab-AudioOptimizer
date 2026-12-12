@@ -51,12 +51,46 @@ def risultato_bande(bande_file, guadagni_db):
             for b, g in zip(bande_file, guadagni_db)]
 
 
+def curva_fine(frequenze, mid_rif, side_rif, mid_file, side_file, quantita=1.0, bassi_mono=False):
+    """Correzione fine dei lati (1/2 ottava): rapporto lati/centro del riferimento
+    meno quello del file, frequenza per frequenza. Stessi limiti delle bande."""
+    f = np.asarray(frequenze, dtype=float)
+    rel_rif = np.asarray(side_rif, dtype=float) - np.asarray(mid_rif, dtype=float)
+    rel_fil = np.asarray(side_file, dtype=float) - np.asarray(mid_file, dtype=float)
+    d = rel_rif - rel_fil
+    # dove il file non ha lati non si alza (si amplificherebbe solo rumore)
+    d = np.where((rel_fil < 20 * np.log10(QUASI_MONO)) & (d > 0), 0.0, d)
+    d = eq_match._liscia(d, 0.5)
+    d = np.clip(d, LIMITE_GIU_DB, LIMITE_SU_DB) * quantita
+    if bassi_mono:
+        d = np.where(f <= F_BASSI_MONO, LIMITE_GIU_DB, d)
+    return f, d
+
+
+def bande_da_curva(bande, frequenze, curva):
+    """Guadagno medio della curva in ogni banda (per mostrare le barre)."""
+    f = np.asarray(frequenze, dtype=float)
+    out = []
+    for b in bande:
+        sel = (f >= max(b["da"], 20)) & (f < b["a"])
+        out.append(float(np.mean(curva[sel])) if np.any(sel) else 0.0)
+    return np.array(out)
+
+
 def applica(audio, sr, bande_file, guadagni_db):
-    from scipy.signal import oaconvolve
     audio = np.asarray(audio, dtype=np.float32)
     if audio.ndim == 1 or audio.shape[1] < 2 or not np.any(np.abs(guadagni_db) > 0.05):
         return audio.copy()
     f, curva = curva_lati(bande_file, guadagni_db)
+    return applica_curva(audio, sr, f, curva)
+
+
+def applica_curva(audio, sr, f, curva):
+    """Applica ai lati (Side) la curva di guadagno; il centro non cambia."""
+    from scipy.signal import oaconvolve
+    audio = np.asarray(audio, dtype=np.float32)
+    if audio.ndim == 1 or audio.shape[1] < 2 or not np.any(np.abs(curva) > 0.05):
+        return audio.copy()
     h = eq_match.filtro(f, curva, sr)
     rit = len(h) // 2
     sx = audio[:, 0].astype(np.float64)

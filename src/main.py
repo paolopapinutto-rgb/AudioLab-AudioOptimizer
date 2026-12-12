@@ -33,7 +33,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.16"
+VERSIONE = "0.17"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -417,6 +417,12 @@ class Finestra(QMainWindow):
         rs.addWidget(self.cursore_stereo, 1)
         rs.addWidget(self.lbl_stereo)
         imp.addLayout(rs)
+        imp.addWidget(_label("PRECISIONE", "etichetta"))
+        self.gruppo_precisione, segp = _segmenti(self, [
+            ("bande", "Bande", "8 bande larghe: correzione prudente"),
+            ("fine", "Fine", "Curva dei lati a 1/2 ottava: segue più da vicino il riferimento"),
+        ], catena.PREDEFINITE["stereo_precisione"])
+        imp.addLayout(segp)
         self.chk_bassi_mono = QCheckBox("Bassi in mono (sotto 120 Hz)")
         self.chk_bassi_mono.setToolTip("Toglie i lati sotto 120 Hz: bassi più compatti, utile per club e vinile")
         imp.addWidget(self.chk_bassi_mono)
@@ -611,6 +617,7 @@ class Finestra(QMainWindow):
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
         self.gruppo_calore.buttonClicked.connect(lambda _b: self._programma_b())
         self.chk_bassi_mono.toggled.connect(lambda _c: self._aggiorna_stereo())
+        self.gruppo_precisione.buttonClicked.connect(lambda _b: self._aggiorna_stereo())
         self.btn_play.toggled.connect(self._play)
         self.gruppo_ab.buttonClicked.connect(lambda b: self.lettore.scegli(b.property("chiave")))
         self.chk_stesso_volume.toggled.connect(lambda _c: self._aggiorna_guadagni())
@@ -784,8 +791,9 @@ class Finestra(QMainWindow):
         parti.append("EQ %d%% (%s)" % (imp["eq_quantita"] * 100,
                                        eq_match.DETTAGLI[imp["eq_dettaglio"]][0].lower())
                      if imp["eq_attivo"] else "EQ spento")
-        parti.append("stereo %d%%%s" % (imp["stereo_quantita"] * 100,
-                                         ", bassi in mono" if imp["bassi_mono"] else "")
+        parti.append("stereo %d%% (%s%s)" % (imp["stereo_quantita"] * 100,
+                                              "fine" if imp["stereo_precisione"] == "fine" else "bande",
+                                              ", bassi in mono" if imp["bassi_mono"] else "")
                      if imp["stereo_attivo"] else "stereo spento")
         parti.append("calore %d%% (%s)" % (imp["calore_quantita"] * 100,
                                             calore.CARATTERI[imp["calore_carattere"]].lower())
@@ -1057,6 +1065,7 @@ class Finestra(QMainWindow):
             eq_dettaglio=self._dettaglio(),
             stereo_quantita=self.cursore_stereo.value() / 100.0,
             bassi_mono=self.chk_bassi_mono.isChecked(),
+            stereo_precisione=_scelta(self.gruppo_precisione, "bande"),
             calore_quantita=self.cursore_calore.value() / 100.0,
             calore_carattere=_scelta(self.gruppo_calore, "nastro"),
             volume=_scelta(self.gruppo_volume, "riferimento"),
@@ -1079,7 +1088,8 @@ class Finestra(QMainWindow):
             self.lbl_stereo_nota.setText("")
             return
         imp = self._impostazioni()
-        g = catena.guadagni_stereo(imp, self.profilo, pf)
+        lati = catena.correzione_lati(imp, self.profilo, pf)
+        g = lati[2] if lati is not None else None
         forti = analisi.usa_forti(self.profilo, pf) if self.profilo else True
         bande = analisi.dato(pf, "bande_stereo", forti)
         ris = stereo.risultato_bande(bande, g) if g is not None else bande
@@ -1092,8 +1102,9 @@ class Finestra(QMainWindow):
             nota = "Il file è mono: non c'è stereo da regolare."
         elif self.profilo is None:
             nota = "Serve un riferimento per regolare la larghezza."
-        elif g is not None and np_max_abs(g) >= stereo.LIMITE_SU_DB - 0.01:
-            nota = "In alcune bande la larghezza è al massimo consentito (+8 dB ai lati)."
+        elif lati is not None and float(max(lati[1])) >= stereo.LIMITE_SU_DB * imp["stereo_quantita"] - 0.01 \
+                and imp["stereo_quantita"] > 0:
+            nota = "In alcuni punti la larghezza è al massimo consentito (+8 dB ai lati)."
         else:
             nota = ""
         self.lbl_stereo_nota.setText(nota)
@@ -1161,7 +1172,8 @@ class Finestra(QMainWindow):
         for b in self.gruppo_dettaglio.buttons():
             b.setEnabled(attivo)
         st = self.int_stereo.isChecked()
-        for w in (self.cursore_stereo, self.lbl_stereo, self.chk_bassi_mono, self.barre_confronto):
+        for w in [self.cursore_stereo, self.lbl_stereo, self.chk_bassi_mono, self.barre_confronto] + \
+                list(self.gruppo_precisione.buttons()):
             w.setEnabled(st)
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):

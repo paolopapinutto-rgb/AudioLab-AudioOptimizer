@@ -3,6 +3,8 @@
 Usata sia per il singolo file sia (più avanti) per l'elaborazione in serie.
 """
 
+import numpy as np
+
 import analisi
 import calore
 import eq_match
@@ -16,6 +18,7 @@ PREDEFINITE = {
     "stereo_attivo": True,
     "stereo_quantita": 0.5,    # 0..1
     "bassi_mono": False,
+    "stereo_precisione": "bande",  # bande / fine
     "calore_attivo": False,
     "calore_quantita": 0.2,    # 0..1
     "calore_carattere": "nastro",
@@ -62,6 +65,29 @@ def guadagni_stereo(imp, profilo_rif, profilo_file):
     return g if abs(g).max() > 0.05 else None
 
 
+def correzione_lati(imp, profilo_rif, profilo_file):
+    """Curva da applicare ai lati: (frequenze, curva_db, guadagni_per_banda) o None."""
+    if not imp.get("stereo_attivo", True) or profilo_file.get("canali", 2) < 2:
+        return None
+    forti = analisi.usa_forti(profilo_rif, profilo_file) if profilo_rif is not None else True
+    bande_file = analisi.dato(profilo_file, "bande_stereo", forti)
+    if imp.get("stereo_precisione") == "fine" and profilo_rif is not None:
+        n = min(len(profilo_rif["frequenze"]), len(profilo_file["frequenze"]))
+        f, curva = stereo.curva_fine(
+            profilo_rif["frequenze"][:n],
+            analisi.dato(profilo_rif, "mid_db", forti)[:n], analisi.dato(profilo_rif, "side_db", forti)[:n],
+            analisi.dato(profilo_file, "mid_db", forti)[:n], analisi.dato(profilo_file, "side_db", forti)[:n],
+            imp["stereo_quantita"], imp["bassi_mono"])
+        if np.max(np.abs(curva)) <= 0.05:
+            return None
+        return f, curva, stereo.bande_da_curva(bande_file, f, curva)
+    g = guadagni_stereo(imp, profilo_rif, profilo_file)
+    if g is None:
+        return None
+    f, curva = stereo.curva_lati(bande_file, g)
+    return f, curva, g
+
+
 def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento):
     """EQ, stereo e calore (tutto tranne il volume)."""
     info = {"eq": False, "stereo": False, "calore": False}
@@ -70,9 +96,9 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento):
                                          imp["eq_dettaglio"], imp["eq_quantita"])
         audio, _ = eq_match.applica(audio, sr, f, d, lufs_riferimento, proteggi_picchi=False)
         info["eq"] = True
-    g = guadagni_stereo(imp, profilo_rif, profilo_file)
-    if g is not None:
-        audio = stereo.applica(audio, sr, profilo_file["bande_stereo"], g)
+    lati = correzione_lati(imp, profilo_rif, profilo_file)
+    if lati is not None:
+        audio = stereo.applica_curva(audio, sr, lati[0], lati[1])
         info["stereo"] = True
     if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
         audio = calore.applica(audio, sr, imp["calore_quantita"], imp["calore_carattere"])

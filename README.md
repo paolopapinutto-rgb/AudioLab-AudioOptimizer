@@ -66,6 +66,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.14 - controlli sul file in entrata: già distorto, già schiacciato, uguale al riferimento
 - 0.15 - l'estratto di ascolto parte dai 30 secondi più forti (pulsante «Più forte»)
 - 0.16 - uscita senza limiter (volume esatto in WAV 32 bit float, altrimenti picchi sotto il tetto)
+- 0.17 - ampiezza stereo con precisione Bande o Fine (curva dei lati a 1/2 ottava)
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

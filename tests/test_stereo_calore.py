@@ -87,3 +87,32 @@ def test_calore_zero_identico_e_leggero():
     poco = calore.applica(a, SR, 0.2)
     diff = np.sqrt(np.mean((poco - a) ** 2)) / np.sqrt(np.mean(a ** 2))
     assert diff < 0.3
+
+
+def test_precisione_fine_apre_solo_gli_alti():
+    """Il file ha i lati giusti tranne una zona stretta (4-6 kHz) molto più stretta:
+    la precisione fine la corregge meglio delle bande larghe."""
+    import catena
+    rif = _con_larghezza(0.5, 15)
+    m = 0.5 * (rif[:, 0] + rif[:, 1]).astype(np.float64)
+    s = 0.5 * (rif[:, 0] - rif[:, 1]).astype(np.float64)
+    S = np.fft.rfft(s)
+    fr = np.fft.rfftfreq(len(s), 1 / SR)
+    S[(fr > 4000) & (fr < 6000)] *= 0.25  # -12 dB di lati solo in 4-6 kHz
+    s2 = np.fft.irfft(S, len(s))
+    fil = np.stack([m + s2, m - s2], axis=1).astype(np.float32)
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(fil, SR)
+
+    def errore(prec):
+        imp = catena.impostazioni(stereo_quantita=1.0, stereo_precisione=prec, eq_attivo=False,
+                                  volume="invariato")
+        out, _ = catena.elabora(fil, SR, p_rif, p_fil, imp)
+        po = analisi.analizza(out, SR)
+        f = np.array(po["frequenze"])
+        sel = (f > 2500) & (f < 12000)
+        rel = lambda p: np.array(p["side_db_forti"]) - np.array(p["mid_db_forti"])
+        return float(np.mean(np.abs(rel(po)[sel] - rel(p_rif)[sel])))
+    fine, bande = errore("fine"), errore("bande")
+    print("errore lati 2.5-12 kHz: fine %.2f dB, bande %.2f dB" % (fine, bande))
+    assert fine < bande - 1.0
