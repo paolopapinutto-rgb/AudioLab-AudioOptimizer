@@ -93,6 +93,7 @@ def correzione_lati(imp, profilo_rif, profilo_file):
 
 # fasi dell'elaborazione: nome mostrato e peso (tempo relativo, misurato su un brano di 4 minuti)
 FASI = {
+    "lettura": ("Lettura e analisi", 3.0),
     "restauro": ("Restauro vinile", 3.5),
     "eq": ("Equalizzazione", 1.0),
     "stereo": ("Ampiezza stereo", 0.5),
@@ -104,9 +105,10 @@ FASI = {
 PESO_SCRITTURA = {"mp3": 3.5, "m4a": 6.0, "ogg": 3.0, "opus": 3.3, "flac16": 1.0, "flac24": 1.0}
 
 
-def fasi_attive(imp, profilo_rif, profilo_file, formato=None):
-    """Fasi che l'elaborazione eseguirà davvero (formato: se c'è anche la scrittura)."""
-    f = []
+def fasi_attive(imp, profilo_rif, profilo_file, formato=None, lettura=False):
+    """Fasi che l'elaborazione eseguirà davvero (formato: se c'è anche la scrittura;
+    lettura: se prima si legge e si analizza il file, come nella Serie)."""
+    f = ["lettura"] if lettura else []
     if imp.get("restauro_attivo", False):
         f.append("restauro")
     if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:

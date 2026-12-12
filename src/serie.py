@@ -32,27 +32,37 @@ def nome_uscita(percorso, cartella_uscita, formato):
     return p
 
 
-def elabora_uno(percorso, cartella_uscita, profilo, imp, formato=None):
+def elabora_uno(percorso, cartella_uscita, profilo, imp, formato=None, percento=None):
     """Elabora un file. formato None = come l'originale. Restituisce (uscita, info);
-    info["avvisi"] contiene gli avvisi dei controlli sul file."""
+    info["avvisi"] contiene gli avvisi dei controlli sul file.
+    percento(fase, percentuale), se indicato, riceve a che punto è il file."""
+    if percento:
+        percento(catena.FASI["lettura"][0], 0)
     audio, sr, info_file = audio_io.leggi(percorso)
     p_file = analisi.analizza(audio, sr, os.path.basename(percorso))
     k = formato or audio_io.formato_simile(info_file)
     imp = dict(imp, uscita_float=(k == "wav32f"))
-    out, info = catena.elabora(audio, sr, profilo, p_file, imp)
+    av = None
+    if percento:
+        av = catena.Avanzamento(catena.fasi_attive(imp, profilo, p_file, k, lettura=True), percento, k)
+        av("lettura", 1)
+    out, info = catena.elabora(audio, sr, profilo, p_file, imp, av)
     info["avvisi"] = controlli.avvisi(p_file, profilo)
     uscita = nome_uscita(percorso, cartella_uscita, k)
-    audio_io.scrivi(uscita, out, sr, k, percorso)
+    if av:
+        av("scrittura", 0)
+    audio_io.scrivi(uscita, out, sr, k, percorso, av.fase("scrittura") if av else None)
     return uscita, info
 
 
 def elabora_tutti(file, cartella_uscita, profilo, imp, formato=None,
-                  avanzamento=None, fermati=None):
+                  avanzamento=None, fermati=None, percento=None):
     """Elabora la lista di file uno dopo l'altro.
 
     avanzamento(indice, totale, percorso, stato, testo) viene chiamata prima e
     dopo ogni file (stato: "in corso", "fatto", "errore"); fermati() -> True
-    interrompe prima del file successivo. Restituisce la lista dei risultati.
+    interrompe prima del file successivo. percento(indice, fase, percentuale) riceve
+    a che punto è il file in corso. Restituisce la lista dei risultati.
     """
     os.makedirs(cartella_uscita, exist_ok=True)
     risultati = []
@@ -62,7 +72,8 @@ def elabora_tutti(file, cartella_uscita, profilo, imp, formato=None,
         if avanzamento:
             avanzamento(i, len(file), p, "in corso", "")
         try:
-            uscita, info = elabora_uno(p, cartella_uscita, profilo, imp, formato)
+            uscita, info = elabora_uno(p, cartella_uscita, profilo, imp, formato,
+                                       (lambda f, pc, i=i: percento(i, f, pc)) if percento else None)
         except Exception as e:
             risultati.append((p, None, str(e)))
             if avanzamento:

@@ -36,7 +36,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.3.1"
+VERSIONE = "1.3.2"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -48,6 +48,7 @@ class _Segnali(QObject):
 
 class _SegnaliSerie(QObject):
     passo = Signal(int, int, str, str, str)
+    percento = Signal(int, str, int)   # indice, fase, percentuale del file in corso
     finito = Signal(object)
     errore = Signal(str)
 
@@ -67,7 +68,8 @@ class LavoroSerie(QRunnable):
         try:
             ris = serie.elabora_tutti(file, uscita, profilo, imp, formato,
                                       avanzamento=lambda *a: self.segnali.passo.emit(*a),
-                                      fermati=self.fermati)
+                                      fermati=self.fermati,
+                                      percento=lambda *a: self.segnali.percento.emit(*a))
         except Exception as e:
             self.segnali.errore.emit(str(e))
         else:
@@ -909,10 +911,10 @@ class Finestra(QMainWindow):
 
         self.lbl_imp_serie = _label("", "etichetta", True)
         self.barra_serie = QProgressBar()
-        self.barra_serie.setRange(0, 1)
+        self.barra_serie.setRange(0, 100)
         self.barra_serie.setValue(0)
         self.barra_serie.setTextVisible(True)
-        self.barra_serie.setFormat("%v di %m")
+        self.barra_serie.setFormat("0 di 0")
         self.btn_avvia_serie = QPushButton("Elabora tutti")
         self.btn_avvia_serie.setObjectName("primario")
         self.btn_ferma_serie = QPushButton("Ferma")
@@ -992,8 +994,7 @@ class Finestra(QMainWindow):
             self.tab_serie.setItem(i, 0, QTableWidgetItem(os.path.basename(p)))
             self.tab_serie.setItem(i, 1, QTableWidgetItem("in attesa"))
             self.tab_serie.setItem(i, 2, QTableWidgetItem(""))
-        self.barra_serie.setRange(0, max(1, len(self.file_serie)))
-        self.barra_serie.setValue(0)
+        self._barra_serie(0, 0)
         self._aggiorna_serie()
 
     def scegli_uscita_serie(self):
@@ -1018,12 +1019,13 @@ class Finestra(QMainWindow):
         for i in range(self.tab_serie.rowCount()):
             self.tab_serie.item(i, 1).setText("in attesa")
             self.tab_serie.item(i, 2).setText("")
-        self.barra_serie.setValue(0)
+        self._barra_serie(0, 0)
         lavoro = LavoroSerie(list(self.file_serie), self.uscita_serie, self.profilo,
                              self._impostazioni(), self.combo_formato_serie.currentData(),
                              lambda: self.ferma_serie)
         lavoro.setAutoDelete(False)
         lavoro.segnali.passo.connect(self._passo_serie)
+        lavoro.segnali.percento.connect(self._percento_serie)
         lavoro.segnali.finito.connect(self._fine_serie)
         lavoro.segnali.errore.connect(self._fine_serie_errore)
         self.lavoro_serie = lavoro
@@ -1045,9 +1047,23 @@ class Finestra(QMainWindow):
         self.tab_serie.item(i, 2).setText(testo)
         self.tab_serie.item(i, 2).setToolTip(testo)
         if stato in ("fatto", "errore"):
-            self.barra_serie.setValue(i + 1)
+            self._barra_serie(i + 1, 0)
         else:
             self.tab_serie.scrollToItem(it)
+
+    def _percento_serie(self, i, fase, percento):
+        self.tab_serie.item(i, 1).setText("%d%%" % percento)
+        self.tab_serie.item(i, 2).setText(fase + "…")
+        self._barra_serie(i, percento)
+
+    def _barra_serie(self, fatti, percento_in_corso):
+        """Barra della Serie: file finiti più la parte del file in corso."""
+        totale = max(1, len(self.file_serie))
+        self.barra_serie.setValue(int(100 * (fatti + percento_in_corso / 100.0) / totale))
+        testo = "%d di %d" % (fatti, len(self.file_serie))
+        if percento_in_corso:
+            testo += "  ·  file in corso %d%%" % percento_in_corso
+        self.barra_serie.setFormat(testo)
 
     def _fine_serie(self, risultati):
         self.lavoro_serie = None

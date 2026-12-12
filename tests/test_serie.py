@@ -69,3 +69,21 @@ def test_avvisi_nella_serie(tmp_path):
     rif = analisi.analizza(audio_io.leggi(p)[0], SR)
     ris = serie.elabora_tutti([p], str(tmp_path / "u"), rif, catena.impostazioni())
     assert "⚠ uguale al riferimento" in ris[0][2]
+
+
+def test_percento_del_file_in_corso(tmp_path):
+    import numpy as np
+    import audio_io
+    import catena
+    import serie
+    sr = 44100
+    a = (0.2 * np.random.default_rng(1).standard_normal((sr * 4, 2))).astype(np.float32)
+    p = str(tmp_path / "uno.wav")
+    audio_io.scrivi(p, a, sr, "wav16")
+    eventi = []
+    ris = serie.elabora_tutti([p], str(tmp_path / "out"), None, catena.impostazioni(),
+                              percento=lambda i, f, pc: eventi.append((i, f, pc)))
+    assert ris[0][1]
+    pc = [e[2] for e in eventi]
+    assert pc == sorted(pc) and pc[-1] == 100
+    assert eventi[0][1] == "Lettura e analisi" and eventi[-1][1] == "Scrittura del file"
