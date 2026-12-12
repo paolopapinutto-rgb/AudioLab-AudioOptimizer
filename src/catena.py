@@ -101,6 +101,27 @@ def estratto(audio, sr, inizio_s, durata_s=DURATA_ANTEPRIMA):
     return audio[a:a + lun], a / sr
 
 
+def inizio_piu_forte(audio, sr, durata_s=DURATA_ANTEPRIMA):
+    """Secondo d'inizio dei `durata_s` secondi più forti del brano (di solito il drop)."""
+    import numpy as np
+    a = np.asarray(audio, dtype=np.float32)
+    if a.ndim == 1:
+        a = a[:, None]
+    n = len(a)
+    lun = int(durata_s * sr)
+    if n <= lun:
+        return 0.0
+    blocco = max(1, int(0.1 * sr))
+    nb = n // blocco
+    potenza = np.mean(a[:nb * blocco].astype(np.float64) ** 2, axis=1)
+    potenza = potenza.reshape(nb, blocco).mean(axis=1)
+    k = max(1, lun // blocco)
+    if nb <= k:
+        return 0.0
+    somme = np.convolve(potenza, np.ones(k), mode="valid")
+    return float(int(np.argmax(somme)) * blocco / sr)
+
+
 def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
     """Come `elabora`, ma su un estratto: il guadagno del volume è quello che
     avrebbe il brano intero, così l'ascolto corrisponde al file salvato."""

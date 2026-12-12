@@ -64,6 +64,7 @@ In sviluppo. Si procede un passo alla volta, con una compilazione e una prova do
 - 0.12 - limiter più trasparente (clipper morbido + release adattivo), opzione Non schiacciare, indicatore del limiter
 - 0.13 - EQ e ampiezza stereo misurati sulle parti forti del brano (intro e break non spostano la correzione)
 - 0.14 - controlli sul file in entrata: già distorto, già schiacciato, uguale al riferimento
+- 0.15 - l'estratto di ascolto parte dai 30 secondi più forti (pulsante «Più forte»)
 
 Ultima versione per Windows: [AudioOptimizer_Windows.zip](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip)
 

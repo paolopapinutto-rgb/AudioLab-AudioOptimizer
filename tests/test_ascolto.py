@@ -83,3 +83,14 @@ def test_estratto_ai_bordi():
     a = np.zeros((SR * 100, 2), np.float32)
     p, inizio = catena.estratto(a, SR, 90.0, 30.0)
     assert len(p) == SR * 30 and abs(inizio - 70.0) < 1e-6
+
+
+def test_estratto_sul_punto_piu_forte():
+    rng = np.random.default_rng(8)
+    piano = 0.02 * rng.standard_normal((SR * 60, 2))
+    forte = 0.2 * rng.standard_normal((SR * 30, 2))
+    finale = 0.03 * rng.standard_normal((SR * 40, 2))
+    brano = np.concatenate([piano, forte, finale]).astype(np.float32)
+    inizio = catena.inizio_piu_forte(brano, SR)
+    assert abs(inizio - 60.0) < 1.0
+    assert catena.inizio_piu_forte(brano[:SR * 20], SR) == 0.0  # più corto di 30 s

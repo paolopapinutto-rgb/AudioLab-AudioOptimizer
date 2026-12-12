@@ -33,7 +33,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.14"
+VERSIONE = "0.15"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -554,6 +554,10 @@ class Finestra(QMainWindow):
         self.cursore_estratto = QSlider(Qt.Horizontal)
         self.cursore_estratto.setRange(0, 0)
         self.lbl_estratto = _label("", "etichetta")
+        self.btn_forte = QPushButton("Più forte")
+        self.btn_forte.setObjectName("piccolo")
+        self.btn_forte.setToolTip("Riporta l'estratto sui 30 secondi più forti del brano (di solito il drop)")
+        self.inizio_forte = 0
         r1 = QHBoxLayout()
         r1.setSpacing(12)
         r1.addWidget(self.btn_play)
@@ -565,6 +569,7 @@ class Finestra(QMainWindow):
         r2.addWidget(_label("ESTRATTO DI 30 S DA", "etichetta"))
         r2.addWidget(self.cursore_estratto, 1)
         r2.addWidget(self.lbl_estratto)
+        r2.addWidget(self.btn_forte)
         av = QVBoxLayout()
         av.setSpacing(8)
         av.addLayout(r1)
@@ -605,6 +610,7 @@ class Finestra(QMainWindow):
         self.gruppo_ab.buttonClicked.connect(lambda b: self.lettore.scegli(b.property("chiave")))
         self.chk_stesso_volume.toggled.connect(lambda _c: self._aggiorna_guadagni())
         self.cursore_estratto.valueChanged.connect(self._estratto_mosso)
+        self.btn_forte.clicked.connect(lambda: self.cursore_estratto.setValue(self.inizio_forte))
         self._abilita_ascolto()
         return w
 
@@ -1170,7 +1176,7 @@ class Finestra(QMainWindow):
     # ascolto A/B
     def _abilita_ascolto(self):
         c_e = self.audio is not None
-        for w in [self.btn_play, self.cursore_estratto, self.chk_stesso_volume] + \
+        for w in [self.btn_play, self.cursore_estratto, self.chk_stesso_volume, self.btn_forte] + \
                 list(self.gruppo_ab.buttons()):
             w.setEnabled(c_e)
 
@@ -1302,7 +1308,9 @@ class Finestra(QMainWindow):
     @staticmethod
     def _leggi_e_analizza(percorso):
         audio, sr, info = audio_io.leggi(percorso)
-        return audio, sr, info, analisi.analizza(audio, sr, os.path.basename(percorso))
+        profilo = analisi.analizza(audio, sr, os.path.basename(percorso))
+        profilo["inizio_forte"] = catena.inizio_piu_forte(audio, sr)
+        return audio, sr, info, profilo
 
     def _aperto(self, risultato):
         self.audio, self.frequenza, self.info, self.profilo_file = risultato
@@ -1324,7 +1332,8 @@ class Finestra(QMainWindow):
         massimo = max(0, int(durata - catena.DURATA_ANTEPRIMA))
         self.cursore_estratto.blockSignals(True)
         self.cursore_estratto.setRange(0, massimo)
-        self.cursore_estratto.setValue(int(massimo / 3))
+        self.inizio_forte = min(massimo, int(round(self.profilo_file.get("inizio_forte", massimo / 3))))
+        self.cursore_estratto.setValue(self.inizio_forte)
         self.cursore_estratto.blockSignals(False)
         self._nuovo_estratto()
         self._aggiorna_anteprima()
