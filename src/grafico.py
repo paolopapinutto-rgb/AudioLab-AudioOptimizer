@@ -130,7 +130,7 @@ class GraficoCurve(_Base):
 
     def __init__(self, parent=None, messaggio_vuoto=""):
         super().__init__(parent)
-        self.setMinimumHeight(220)
+        self.setMinimumHeight(150)
         self.curve = []  # dict(nome, colore, valori, spessore, tratteggio)
         self.messaggio_vuoto = messaggio_vuoto
 
@@ -216,7 +216,7 @@ class GraficoCorrezione(_Base):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(120)
+        self.setMinimumHeight(90)
         self.valori = []
 
     def imposta(self, frequenze, valori):

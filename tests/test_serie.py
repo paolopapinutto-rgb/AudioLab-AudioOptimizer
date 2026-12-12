@@ -59,3 +59,13 @@ def test_ferma(tmp_path):
     ris = serie.elabora_tutti(file, str(tmp_path / "u"), None, catena.impostazioni(),
                               fermati=lambda: True)
     assert ris == []
+
+
+def test_avvisi_nella_serie(tmp_path):
+    rng = np.random.default_rng(2)
+    a = (0.1 * rng.standard_normal((SR * 4, 2))).astype(np.float32)
+    p = str(tmp_path / "rif.wav")
+    audio_io.scrivi(p, a, SR, "wav24")
+    rif = analisi.analizza(audio_io.leggi(p)[0], SR)
+    ris = serie.elabora_tutti([p], str(tmp_path / "u"), rif, catena.impostazioni())
+    assert "⚠ uguale al riferimento" in ris[0][2]

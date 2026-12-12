@@ -80,6 +80,7 @@ def _foglio_stile(c):
     QLabel#percentuale:disabled { color: %(testo2)s; }
     QLabel#nomefile { font-size: 14px; font-weight: 600; }
     QLabel#avviso { color: %(arancio)s; }
+    QLabel#controlli { color: %(arancio)s; font-size: 12px; }
     QLabel#limiter { color: %(testo)s; font-size: 12px; }
     QLabel#stato { color: %(testo2)s; padding: 2px 4px; }
     QLabel#tempo { font-size: 15px; font-weight: 600; min-width: 110px; }

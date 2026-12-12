@@ -23,6 +23,7 @@ import ascolto  # noqa: E402
 import audio_io  # noqa: E402
 import calore  # noqa: E402
 import catena  # noqa: E402
+import controlli  # noqa: E402
 import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
@@ -32,7 +33,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.13"
+VERSIONE = "0.14"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -342,6 +343,8 @@ class Finestra(QMainWindow):
         self.lbl_file = _label("Nessun file aperto", "nomefile", True)
         self.lbl_file_dettagli = _label("", "etichetta")
         self.lbl_avviso = _label("", "avviso", True)
+        self.lbl_controlli = _label("", "controlli", True)
+        self.lbl_controlli.hide()
         nomi = QVBoxLayout()
         nomi.setSpacing(2)
         nomi.addWidget(self.lbl_file)
@@ -352,6 +355,7 @@ class Finestra(QMainWindow):
         riga.addLayout(nomi, 1)
         alto_l = QVBoxLayout()
         alto_l.addLayout(riga)
+        alto_l.addWidget(self.lbl_controlli)
         alto_l.addWidget(self.lbl_avviso)
         alto = _scheda(alto_l)
 
@@ -1106,6 +1110,17 @@ class Finestra(QMainWindow):
         self.lbl_percento.setText("%d%%" % v)
         self._aggiorna_anteprima()
 
+    def _aggiorna_controlli(self):
+        if self.profilo_file is None:
+            self.lbl_controlli.hide()
+            return
+        lista = controlli.avvisi(self.profilo_file, self.profilo)
+        if lista:
+            self.lbl_controlli.setText("\n".join("⚠  " + t for _, t in lista))
+            self.lbl_controlli.show()
+        else:
+            self.lbl_controlli.hide()
+
     def _aggiorna_avviso(self):
         if self.profilo is None:
             self.lbl_avviso.setText("Nessun riferimento caricato: niente EQ match, solo volume e limiter. "
@@ -1113,6 +1128,7 @@ class Finestra(QMainWindow):
             self.lbl_avviso.show()
         else:
             self.lbl_avviso.hide()
+        self._aggiorna_controlli()
         attivo = self.profilo is not None and self.int_eq.isChecked()
         self.cursore.setEnabled(attivo)
         self.lbl_percento.setEnabled(attivo)

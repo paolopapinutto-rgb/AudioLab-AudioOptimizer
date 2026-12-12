@@ -189,6 +189,30 @@ def _true_peak(audio):
     return picco
 
 
+def tratti_tosati(audio, minimo=3):
+    """Quanti tratti di almeno `minimo` campioni consecutivi sono fermi al massimo
+    (clipping digitale). Conta solo se il massimo è vicino al fondo scala."""
+    audio = np.asarray(audio, dtype=np.float32)
+    if audio.ndim == 1:
+        audio = audio[:, None]
+    if not len(audio):
+        return 0
+    massimo = float(np.max(np.abs(audio)))
+    if massimo < 0.89:  # sotto -1 dBFS non è clipping digitale
+        return 0
+    soglia = massimo * 0.9995
+    totale = 0
+    for c in range(audio.shape[1]):
+        m = np.abs(audio[:, c]) >= soglia
+        if not m.any():
+            continue
+        d = np.diff(np.concatenate(([0], m.view(np.int8), [0])))
+        inizi = np.flatnonzero(d == 1)
+        fini = np.flatnonzero(d == -1)
+        totale += int(np.sum((fini - inizi) >= minimo))
+    return totale
+
+
 def _lufs(audio, sr):
     import pyloudnorm
     meter = pyloudnorm.Meter(sr)
@@ -236,6 +260,7 @@ def analizza(audio, sr, nome_brano=""):
         "rms_db": r(_db(rms ** 2)),
         "crest_db": r(_db(picco ** 2) - _db(rms ** 2)),
         "correlazione": r(_correlazione(sx, dx, validi), 3),
+        "tratti_tosati": tratti_tosati(audio),
         "bande_stereo": _larghezze(freq, pm, ps, sr),
         "frequenze": [round(float(f), 2) for f in centri],
         "mid_db": [round(float(v), 2) for v in _curva(freq, pm, centri)],

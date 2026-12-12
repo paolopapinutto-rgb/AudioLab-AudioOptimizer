@@ -5,6 +5,7 @@ import os
 import analisi
 import audio_io
 import catena
+import controlli
 
 SUFFISSO = "_ottimizzato"
 
@@ -32,11 +33,13 @@ def nome_uscita(percorso, cartella_uscita, formato):
 
 
 def elabora_uno(percorso, cartella_uscita, profilo, imp, formato=None):
-    """Elabora un file. formato None = come l'originale. Restituisce (uscita, info)."""
+    """Elabora un file. formato None = come l'originale. Restituisce (uscita, info);
+    info["avvisi"] contiene gli avvisi dei controlli sul file."""
     audio, sr, info_file = audio_io.leggi(percorso)
     p_file = analisi.analizza(audio, sr, os.path.basename(percorso))
     k = formato or audio_io.formato_simile(info_file)
     out, info = catena.elabora(audio, sr, profilo, p_file, imp)
+    info["avvisi"] = controlli.avvisi(p_file, profilo)
     uscita = nome_uscita(percorso, cartella_uscita, k)
     audio_io.scrivi(uscita, out, sr, k, percorso)
     return uscita, info
@@ -66,6 +69,8 @@ def elabora_tutti(file, cartella_uscita, profilo, imp, formato=None,
             continue
         testo = "%s LUFS · %.1f dBTP" % (
             "-" if info.get("lufs") is None else "%.1f" % info["lufs"], info["true_peak_db"])
+        if info.get("avvisi"):
+            testo += "  ⚠ " + controlli.testo_breve(info["avvisi"])
         risultati.append((p, uscita, testo))
         if avanzamento:
             avanzamento(i, len(file), p, "fatto", testo)
