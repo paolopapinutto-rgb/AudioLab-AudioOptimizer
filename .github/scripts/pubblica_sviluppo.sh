@@ -73,12 +73,17 @@ done
 if [ -f NOTE_RELEASE.md ] && head -1 NOTE_RELEASE.md | grep -qx "# AudioLab - AudioOptimizer $VERSIONE" \
    && [[ "$VERSIONE" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
   UFF="v$VERSIONE"
-  COMMIT_UFF=$(gh api "repos/$REPO/git/refs/tags/$UFF" --jq .object.sha 2>/dev/null || true)
+  commit_del_tag() {  # commit del tag, oppure niente se il tag non esiste
+    local v
+    v=$(gh api "repos/$REPO/git/refs/tags/$1" --jq '.object.sha // empty' 2>/dev/null) || v=""
+    [[ "$v" =~ ^[0-9a-f]{40}$ ]] && echo "$v" || true
+  }
+  COMMIT_UFF=$(commit_del_tag "$UFF")
   if [ -z "$COMMIT_UFF" ]; then
     gh release create "$UFF" -R "$REPO" --target "$GITHUB_SHA" --title "AudioOptimizer $VERSIONE" \
-      --notes-file NOTE_RELEASE.md >/dev/null 2>&1 || true   # due lavori insieme: lo crea il primo
+      --notes-file NOTE_RELEASE.md || true   # due lavori insieme: lo crea il primo
     sleep 5
-    COMMIT_UFF=$(gh api "repos/$REPO/git/refs/tags/$UFF" --jq .object.sha 2>/dev/null || true)
+    COMMIT_UFF=$(commit_del_tag "$UFF")
   fi
   if [ "$COMMIT_UFF" = "$GITHUB_SHA" ]; then
     for FILE in "$@"; do
