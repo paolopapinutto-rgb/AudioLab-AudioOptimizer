@@ -43,6 +43,7 @@ BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 class _Segnali(QObject):
     finito = Signal(object)
     errore = Signal(str)
+    progresso = Signal(str, int)   # fase, percentuale
 
 
 class _SegnaliSerie(QObject):
@@ -584,6 +585,12 @@ class Finestra(QMainWindow):
         sv.addWidget(_label("FORMATO DEL FILE", "etichetta"))
         sv.addWidget(self.combo_formato)
         sv.addWidget(self.btn_salva)
+        self.barra_salva = QProgressBar()
+        self.barra_salva.setRange(0, 100)
+        self.barra_salva.setTextVisible(True)
+        self.barra_salva.setAlignment(Qt.AlignCenter)
+        self.barra_salva.hide()
+        sv.addWidget(self.barra_salva)
         salva = _scheda(sv)
         salva.setFixedWidth(300)
 
@@ -1610,19 +1617,42 @@ class Finestra(QMainWindow):
             QMessageBox.warning(self, NOME_APP, "Scegli un nome diverso dal file originale.")
             return
         self._occupato("Elaborazione e salvataggio…")
-        self._avvia(
-            Lavoro(self._elabora_e_scrivi, percorso, self.audio, self.frequenza, k,
-                   self.info["percorso"], self.profilo, self.profilo_file, self._impostazioni()),
-            self._salvato,
-        )
+        lavoro = Lavoro(self._elabora_e_scrivi, percorso, self.audio, self.frequenza, k,
+                        self.info["percorso"], self.profilo, self.profilo_file, self._impostazioni())
+        lavoro.args += (lavoro.segnali.progresso.emit,)
+        lavoro.segnali.progresso.connect(self._progresso_salva)
+        lavoro.segnali.errore.connect(lambda _m: self._mostra_barra_salva(False))
+        self._mostra_barra_salva(True)
+        self._avvia(lavoro, self._salvato)
+
+    def _mostra_barra_salva(self, si):
+        if si:
+            self.barra_salva.setMinimumHeight(self.btn_salva.height())
+            self.barra_salva.setValue(0)
+            self.barra_salva.setFormat("Preparo…")
+        self.btn_salva.setVisible(not si)
+        self.barra_salva.setVisible(si)
+
+    def _progresso_salva(self, fase, percento):
+        self.barra_salva.setValue(percento)
+        self.barra_salva.setFormat("%s…  %d%%" % (fase, percento))
 
     @staticmethod
-    def _elabora_e_scrivi(percorso, audio, sr, formato, originale, profilo, profilo_file, imp):
-        audio, info = catena.elabora(audio, sr, profilo, profilo_file, imp)
-        audio_io.scrivi(percorso, audio, sr, formato, originale)
+    def _elabora_e_scrivi(percorso, audio, sr, formato, originale, profilo, profilo_file, imp,
+                          richiamo=None):
+        av = None
+        if richiamo is not None:
+            av = catena.Avanzamento(catena.fasi_attive(imp, profilo, profilo_file, formato),
+                                    richiamo, formato)
+        audio, info = catena.elabora(audio, sr, profilo, profilo_file, imp, av)
+        if av is not None:
+            av("scrittura", 0)
+        audio_io.scrivi(percorso, audio, sr, formato, originale,
+                        av.fase("scrittura") if av is not None else None)
         return percorso, info
 
     def _salvato(self, risultato):
+        self._mostra_barra_salva(False)
         percorso, info = risultato
         testo = "Salvato: %s" % os.path.basename(percorso)
         if "clic" in info:

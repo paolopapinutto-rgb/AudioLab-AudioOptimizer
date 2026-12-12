@@ -48,7 +48,7 @@ def _ar(x, ordine):
         return None
 
 
-def _errore_previsione(x, sr):
+def _errore_previsione(x, sr, avanzamento=None):
     """Errore di previsione AR (stimato a blocchi) e suo livello tipico locale.
 
     Il livello è una mediana mobile su circa 10 ms: segue la musica (dentro la
@@ -65,6 +65,8 @@ def _errore_previsione(x, sr):
         if coeff is None:
             continue
         err[a:b] = lfilter(np.concatenate(([1.0], -coeff)), [1.0], x[pa:b])[a - pa:]
+        if avanzamento and a % (BLOCCO * 64) == 0:
+            avanzamento(a / n)
     # mediana di |errore| a pezzetti di 32 campioni, poi mediana mobile su ~10 ms
     pezzo = 32
     m = n // pezzo
@@ -79,14 +81,14 @@ def _errore_previsione(x, sr):
     return err, np.maximum(livello / 0.6745, pavimento)
 
 
-def trova(x, sr, sensibilita="media"):
+def trova(x, sr, sensibilita="media", avanzamento=None):
     """Clic di un canale: lista di (inizio, fine) in campioni, fine esclusa."""
     soglia = SENSIBILITA.get(sensibilita, SENSIBILITA["media"])[1]
     x = np.asarray(x, dtype=np.float64)
     n = len(x)
     if n < BLOCCO:
         return []
-    err, livello = _errore_previsione(x, sr)
+    err, livello = _errore_previsione(x, sr, avanzamento)
     sopra = np.abs(err) > soglia * livello
     if not sopra.any():
         return []
@@ -153,19 +155,30 @@ def ripara(x, a, b):
     x[a:b] = xu.astype(x.dtype)
 
 
-def applica(audio, sr, sensibilita="media"):
-    """Toglie i clic da tutti i canali. Restituisce (audio, numero di clic riparati)."""
+def applica(audio, sr, sensibilita="media", avanzamento=None):
+    """Toglie i clic da tutti i canali. Restituisce (audio, numero di clic riparati).
+
+    avanzamento(frazione 0..1), se indicato, riceve a che punto è il lavoro."""
     audio = np.asarray(audio, dtype=np.float32)
     mono = audio.ndim == 1
     if mono:
         audio = audio[:, None]
     out = audio.copy()
     tutti = []
-    for c in range(audio.shape[1]):
+    nc = audio.shape[1]
+
+    def _a(c, f):  # per canale: 70% rilevazione, 30% riparazione
+        if avanzamento:
+            avanzamento((c + f) / nc)
+
+    for c in range(nc):
         x = out[:, c].astype(np.float64)
-        clic = trova(x, sr, sensibilita)
-        for a, b in clic:
+        clic = trova(x, sr, sensibilita, lambda f, c=c: _a(c, 0.7 * f))
+        for i, (a, b) in enumerate(clic):
             ripara(x, a, b)
+            if i % 100 == 0:
+                _a(c, 0.7 + 0.3 * i / len(clic))
+        _a(c, 1.0)
         out[:, c] = x.astype(np.float32)
         tutti += clic
     return (out[:, 0] if mono else out), _conta(tutti)

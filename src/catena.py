@@ -91,33 +91,106 @@ def correzione_lati(imp, profilo_rif, profilo_file):
     return f, curva, g
 
 
-def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_rumore=False):
+# fasi dell'elaborazione: nome mostrato e peso (tempo relativo, misurato su un brano di 4 minuti)
+FASI = {
+    "restauro": ("Restauro vinile", 3.5),
+    "eq": ("Equalizzazione", 1.0),
+    "stereo": ("Ampiezza stereo", 0.5),
+    "calore": ("Calore", 3.0),
+    "volume": ("Volume e limiter", 10.0),
+    "scrittura": ("Scrittura del file", 1.0),
+}
+# la scrittura pesa di più nei formati compressi (il codificatore è lento)
+PESO_SCRITTURA = {"mp3": 3.5, "m4a": 6.0, "ogg": 3.0, "opus": 3.3, "flac16": 1.0, "flac24": 1.0}
+
+
+def fasi_attive(imp, profilo_rif, profilo_file, formato=None):
+    """Fasi che l'elaborazione eseguirà davvero (formato: se c'è anche la scrittura)."""
+    f = []
+    if imp.get("restauro_attivo", False):
+        f.append("restauro")
+    if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
+        f.append("eq")
+    if correzione_lati(imp, profilo_rif, profilo_file) is not None:
+        f.append("stereo")
+    if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
+        f.append("calore")
+    f.append("volume")
+    if formato is not None:
+        f.append("scrittura")
+    return f
+
+
+class Avanzamento:
+    """Trasforma l'avanzamento di ogni fase in una percentuale unica.
+
+    richiamo(testo della fase, percentuale 0..100) viene chiamato solo quando
+    la percentuale intera cambia (o cambia la fase)."""
+
+    def __init__(self, fasi, richiamo, formato=None):
+        self.richiamo = richiamo
+        self.pesi = {k: (PESO_SCRITTURA.get(formato, 0.7) if k == "scrittura" else FASI[k][1])
+                     for k in fasi}
+        self.totale = sum(self.pesi.values()) or 1.0
+        self.inizio = {}
+        t = 0.0
+        for k in fasi:
+            self.inizio[k] = t
+            t += self.pesi[k]
+        self._ultimo = None
+
+    def __call__(self, fase, frazione):
+        if fase not in self.pesi:
+            return
+        frazione = min(1.0, max(0.0, float(frazione)))
+        pc = int(100 * (self.inizio[fase] + self.pesi[fase] * frazione) / self.totale)
+        chiave = (fase, pc)
+        if chiave != self._ultimo:
+            self._ultimo = chiave
+            self.richiamo(FASI[fase][0], pc)
+
+    def fase(self, nome):
+        """Funzione avanzamento(frazione) per una sola fase."""
+        return lambda f: self(nome, f)
+
+
+def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_rumore=False,
+            avanzamento=None):
     """Restauro, EQ, stereo e calore (tutto tranne il volume)."""
+    av = avanzamento or (lambda fase, f: None)
     info = {"eq": False, "stereo": False, "calore": False, "restauro": False}
     if imp.get("restauro_attivo", False):
         prima = np.asarray(audio, dtype=np.float32)
-        audio, info["clic"] = declick.applica(prima, sr, imp.get("declick_sensibilita", "media"))
+        av("restauro", 0)
+        audio, info["clic"] = declick.applica(prima, sr, imp.get("declick_sensibilita", "media"),
+                                              lambda f: av("restauro", f))
         info["restauro"] = True
         if tieni_rumore:  # per l'ascolto "Rumore tolto"
             info["rumore"] = prima - audio
     if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
+        av("eq", 0)
         f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
                                          imp["eq_dettaglio"], imp["eq_quantita"])
         audio, _ = eq_match.applica(audio, sr, f, d, lufs_riferimento, proteggi_picchi=False)
         info["eq"] = True
     lati = correzione_lati(imp, profilo_rif, profilo_file)
     if lati is not None:
+        av("stereo", 0)
         audio = stereo.applica_curva(audio, sr, lati[0], lati[1])
         info["stereo"] = True
     if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
+        av("calore", 0)
         audio = calore.applica(audio, sr, imp["calore_quantita"], imp["calore_carattere"])
         info["calore"] = True
     return audio, info
 
 
-def elabora(audio, sr, profilo_rif, profilo_file, imp):
-    """Restituisce (audio elaborato, info)."""
-    audio, info = _timbro(audio, sr, profilo_rif, profilo_file, imp, profilo_file.get("lufs"))
+def elabora(audio, sr, profilo_rif, profilo_file, imp, avanzamento=None):
+    """Restituisce (audio elaborato, info). avanzamento: un oggetto Avanzamento (facoltativo)."""
+    av = avanzamento or (lambda fase, f: None)
+    audio, info = _timbro(audio, sr, profilo_rif, profilo_file, imp, profilo_file.get("lufs"),
+                          avanzamento=av)
+    av("volume", 0)
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
     cambiato = info["stereo"] or info["calore"] or info["restauro"]
     lufs_ora = profilo_file.get("lufs") if not cambiato else None
@@ -128,7 +201,9 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp):
     else:
         audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
                                       lufs_attuale=lufs_ora,
-                                      non_schiacciare=imp.get("non_schiacciare", True))
+                                      non_schiacciare=imp.get("non_schiacciare", True),
+                                      avanzamento=lambda f: av("volume", f))
+    av("volume", 1)
     info.update(vol)
     return audio, info
 

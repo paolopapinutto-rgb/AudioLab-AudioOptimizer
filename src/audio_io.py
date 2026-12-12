@@ -210,10 +210,11 @@ def leggi(percorso):
     return audio, sr, info
 
 
-def scrivi(percorso, audio, frequenza, formato, originale=None):
+def scrivi(percorso, audio, frequenza, formato, originale=None, avanzamento=None):
     """Scrive l'audio nel formato scelto.
 
     Se `originale` è indicato, ne copia i tag (titolo, artista…).
+    avanzamento(frazione 0..1), se indicato, riceve a che punto è la scrittura.
     """
     if formato not in FORMATI:
         raise ErroreAudio("Formato sconosciuto: %s" % formato)
@@ -233,6 +234,36 @@ def scrivi(percorso, audio, frequenza, formato, originale=None):
     cmd += FORMATI[formato][3]
     cmd.append(percorso)
 
-    r = _esegui(cmd, input_bytes=audio.tobytes())
-    if r.returncode != 0:
-        raise ErroreAudio("Salvataggio non riuscito:\n%s" % r.stderr.decode("utf-8", "replace"))
+    if avanzamento is None:
+        r = _esegui(cmd, input_bytes=audio.tobytes())
+        codice, errori = r.returncode, r.stderr
+    else:
+        codice, errori = _esegui_a_pezzi(cmd, audio, frequenza, avanzamento)
+    if codice != 0:
+        raise ErroreAudio("Salvataggio non riuscito:\n%s" % errori.decode("utf-8", "replace"))
+
+
+def _esegui_a_pezzi(cmd, audio, frequenza, avanzamento):
+    """Passa l'audio a FFmpeg un secondo alla volta, così si sa a che punto è."""
+    import threading
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, creationflags=_NO_WINDOW)
+    errori = []
+    lettore = threading.Thread(target=lambda: errori.append(proc.stderr.read()), daemon=True)
+    lettore.start()
+    n = len(audio)
+    passo = max(1, int(frequenza))
+    try:
+        for a in range(0, n, passo):
+            proc.stdin.write(audio[a:a + passo].tobytes())
+            avanzamento(min(a + passo, n) / n)
+    except (BrokenPipeError, OSError):
+        pass  # FFmpeg si è fermato: l'errore arriva dal suo codice d'uscita
+    finally:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+    codice = proc.wait()
+    lettore.join(5)
+    return codice, (errori[0] if errori else b"")

@@ -141,7 +141,7 @@ def _guadagno_limiter(picchi, tetto_lin, sr):
 
 
 def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, correggi=True,
-            non_schiacciare=False, clipper=True):
+            non_schiacciare=False, clipper=True, avanzamento=None):
     """Porta l'audio a `lufs_voluto` (None = volume invariato) con clipper e limiter.
 
     Con `correggi` il guadagno viene ritoccato finché il LUFS misurato sull'audio
@@ -150,6 +150,7 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
 
     Restituisce (audio, info) con info = dict(lufs, true_peak_db, guadagno_db,
     riduzione_max_db, riduzione_tipica_db, abbassato_db).
+    avanzamento(frazione 0..1), se indicato, riceve a che punto è il lavoro.
     """
     audio = np.asarray(audio, dtype=np.float32)
     if audio.ndim == 1:
@@ -162,13 +163,19 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
     if lufs_voluto is not None and lufs_attuale is not None:
         guadagno_db = lufs_voluto - lufs_attuale
 
+    def _a(f):
+        if avanzamento:
+            avanzamento(f)
+
     picchi_orig = picchi_veri(audio)
+    _a(0.25)
     usa_clipper = False
     g1 = np.ones(len(audio))
     riduzione = tipica = abbassato = 0.0
     # 1) si decide il guadagno: limiter principale (fino a CLIP_DB sopra il tetto
     #    se c'è il clipper), senza ricampionare a ogni giro
-    for _ in range(6):
+    for giro in range(6):
+        _a(0.25 + 0.4 * (1 - 0.5 ** giro))
         g_lin = 10 ** (guadagno_db / 20.0)
         picchi = picchi_orig * g_lin
         usa_clipper = clipper and float(np.max(picchi)) > tetto
@@ -209,7 +216,9 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
         g3 = _guadagno_limiter(picchi_veri(x, tetto), tetto, sr)
         return (x * g3[:, None]).astype(np.float32), g1 * g3
 
+    _a(0.65)
     out, g_tot = _applica(guadagno_db, g1)
+    _a(0.8)
     if usa_clipper and lufs_voluto is not None and correggi and abbassato == 0:
         # il clipper abbassa un poco il volume: un ultimo ritocco se serve
         ottenuto = misura_lufs(out, sr)
@@ -220,6 +229,7 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
             out, g_tot = _applica(guadagno_db, g1)
     riduzione = max(riduzione, float(-20 * np.log10(max(float(np.min(g_tot)), 1e-12))))
 
+    _a(0.9)
     # controllo finale: il guadagno variabile può spostare di poco i picchi veri
     tp = true_peak_db(out, tetto)
     if tp > tetto_db + 0.02:

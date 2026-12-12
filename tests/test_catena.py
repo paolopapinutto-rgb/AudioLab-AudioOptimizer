@@ -95,3 +95,27 @@ def test_catena_senza_limiter():
     imp_f = catena.impostazioni(limiter=False, volume="scelto", lufs_scelto=-6.0, uscita_float=True)
     out_f, info_f = catena.elabora(piatto, SR, p_rif, p_fil, imp_f)
     assert abs(info_f["lufs"] - (-6.0)) < 0.2
+
+
+def test_avanzamento_salvataggio():
+    import os
+    import tempfile
+    import numpy as np
+    import analisi
+    import audio_io
+    sr = 44100
+    rng = np.random.default_rng(3)
+    a = (0.2 * rng.standard_normal((sr * 8, 2))).astype(np.float32)
+    p = analisi.analizza(a, sr, "prova")
+    imp = catena.impostazioni(restauro_attivo=True, calore_attivo=True)
+    eventi = []
+    av = catena.Avanzamento(catena.fasi_attive(imp, p, p, "wav16"),
+                            lambda f, pc: eventi.append((f, pc)), "wav16")
+    out, _ = catena.elabora(a, sr, p, p, imp, av)
+    percorso = os.path.join(tempfile.mkdtemp(), "x.wav")
+    audio_io.scrivi(percorso, out, sr, "wav16", None, av.fase("scrittura"))
+    pc = [e[1] for e in eventi]
+    assert pc == sorted(pc) and pc[-1] == 100
+    assert eventi[0][0] == "Restauro vinile" and eventi[-1][0] == "Scrittura del file"
+    b, _, _ = audio_io.leggi(percorso)
+    assert len(b) == len(out)
