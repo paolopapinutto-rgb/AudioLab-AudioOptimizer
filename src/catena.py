@@ -23,6 +23,8 @@ PREDEFINITE = {
     "lufs_scelto": -14.0,
     "tetto_db": -1.0,
     "non_schiacciare": True,
+    "limiter": True,
+    "uscita_float": False,     # il file salvato è WAV 32 bit float (decide chi salva)
 }
 
 TETTI = [-0.1, -0.3, -0.5, -1.0, -1.5, -2.0]
@@ -83,9 +85,14 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp):
     audio, info = _timbro(audio, sr, profilo_rif, profilo_file, imp, profilo_file.get("lufs"))
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
     lufs_ora = profilo_file.get("lufs") if not (info["stereo"] or info["calore"]) else None
-    audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
-                                  lufs_attuale=lufs_ora,
-                                  non_schiacciare=imp.get("non_schiacciare", True))
+    if not imp.get("limiter", True):
+        audio, vol = loudness.applica_senza_limiter(audio, sr, lufs_obiettivo(imp, profilo_rif),
+                                                    imp["tetto_db"], lufs_attuale=lufs_ora,
+                                                    uscita_float=imp.get("uscita_float", False))
+    else:
+        audio, vol = loudness.applica(audio, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
+                                      lufs_attuale=lufs_ora,
+                                      non_schiacciare=imp.get("non_schiacciare", True))
     info.update(vol)
     return audio, info
 
@@ -136,6 +143,11 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
         dopo = loudness.misura_lufs(pezzo, sr)
         if dopo is not None:
             lufs_brano = lufs_brano + (dopo - lufs_pezzo)
+    if not imp.get("limiter", True):
+        # in ascolto non si può superare 0 dB: come un file non float
+        return loudness.applica_senza_limiter(pezzo, sr, lufs_obiettivo(imp, profilo_rif),
+                                              imp["tetto_db"], lufs_attuale=lufs_brano,
+                                              uscita_float=False)
     return loudness.applica(pezzo, sr, lufs_obiettivo(imp, profilo_rif), imp["tetto_db"],
                             lufs_attuale=lufs_brano, correggi=False,
                             non_schiacciare=imp.get("non_schiacciare", True))

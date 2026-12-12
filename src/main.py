@@ -33,7 +33,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "0.15"
+VERSIONE = "0.16"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -458,7 +458,10 @@ class Finestra(QMainWindow):
         imp.addSpacing(4)
 
         # Volume
-        imp.addWidget(_label("Volume e limiter", "sezione"))
+        riga, self.int_limiter = _titolo_con_interruttore(
+            "Volume e limiter", catena.PREDEFINITE["limiter"],
+            "Spento: niente limiter, i picchi non vengono toccati (per un mastering fatto altrove)")
+        imp.addLayout(riga)
         imp.addWidget(_label("VOLUME D'USCITA", "etichetta"))
         self.gruppo_volume, segv = _segmenti(self, [
             ("riferimento", "Riferimento", "Stesso LUFS del brano di riferimento"),
@@ -598,6 +601,8 @@ class Finestra(QMainWindow):
         self.spin_lufs.valueChanged.connect(lambda _v: self._aggiorna_volume())
         self.combo_tetto.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
         self.chk_non_schiacciare.toggled.connect(lambda _c: self._aggiorna_volume())
+        self.int_limiter.cambiato.connect(lambda _a: self._aggiorna_volume())
+        self.combo_formato.currentIndexChanged.connect(lambda _i: self._aggiorna_volume())
         self.int_eq.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_anteprima()))
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
@@ -787,9 +792,12 @@ class Finestra(QMainWindow):
                      if imp["calore_attivo"] else "calore spento")
         ob = catena.lufs_obiettivo(imp, self.profilo)
         parti.append("volume %s" % ("invariato" if ob is None else "%.1f LUFS" % ob))
-        parti.append("tetto %.1f dBTP" % imp["tetto_db"])
-        if imp["non_schiacciare"] and ob is not None:
-            parti.append("senza schiacciare")
+        if imp["limiter"]:
+            parti.append("tetto %.1f dBTP" % imp["tetto_db"])
+            if imp["non_schiacciare"] and ob is not None:
+                parti.append("senza schiacciare")
+        else:
+            parti.append("limiter spento")
         return "Impostazioni della scheda Elabora: " + ", ".join(parti) + "."
 
     def _aggiorna_serie(self):
@@ -1055,6 +1063,8 @@ class Finestra(QMainWindow):
             lufs_scelto=self.spin_lufs.value(),
             tetto_db=self.combo_tetto.currentData(),
             non_schiacciare=self.chk_non_schiacciare.isChecked(),
+            limiter=self.int_limiter.isChecked(),
+            uscita_float=self.combo_formato.currentData() == "wav32f",
         )
 
     def _stereo_mosso(self, v):
@@ -1096,6 +1106,7 @@ class Finestra(QMainWindow):
                 b.setToolTip("Stesso LUFS del brano di riferimento" if ha_rif else
                              "Serve un riferimento: finché manca, il volume resta invariato")
         self.spin_lufs.setEnabled(imp["volume"] == "scelto")
+        self.chk_non_schiacciare.setEnabled(imp["limiter"])
         self._programma_b()
         obiettivo = catena.lufs_obiettivo(imp, self.profilo)
         if obiettivo is None:
@@ -1107,6 +1118,15 @@ class Finestra(QMainWindow):
             testo = "In uscita: circa %.1f LUFS, picchi sotto %.1f dBTP." % (obiettivo, imp["tetto_db"])
             if imp["volume"] == "riferimento":
                 testo = "Come il riferimento. " + testo
+        if not imp["limiter"]:
+            if obiettivo is None:
+                testo = "Limiter spento: volume invariato, picchi non toccati."
+            elif imp["uscita_float"]:
+                testo = ("Limiter spento: %.1f LUFS esatti (WAV 32 bit float, i picchi possono "
+                         "superare 0 dB)." % obiettivo)
+            else:
+                testo = ("Limiter spento: fino a %.1f LUFS, meno se i picchi superano il tetto "
+                         "(per il volume esatto salva in WAV 32 bit float)." % obiettivo)
         self.lbl_uscita.setText(testo)
 
     def _quantita(self):
@@ -1242,6 +1262,13 @@ class Finestra(QMainWindow):
         self._segna_b(True)
 
     def _mostra_limiter(self, info):
+        if info and info.get("limiter") is False:
+            testo = "Limiter spento: i picchi non vengono toccati."
+            if info.get("abbassato_db", 0) > 0.05:
+                testo += "<br>In ascolto il volume è più basso di %.1f dB per non distorcere." % \
+                    info["abbassato_db"]
+            self.lbl_limiter.setText(testo)
+            return
         if not info or "riduzione_tipica_db" not in info:
             self.lbl_limiter.setText("")
             return
@@ -1384,7 +1411,11 @@ class Finestra(QMainWindow):
         if info.get("riduzione_max_db", 0) > 0.1:
             testo += "  ·  limiter −%.1f dB nei punti forti" % info.get("riduzione_tipica_db", 0)
         if info.get("abbassato_db", 0) > 0.05:
-            testo += "  ·  volume abbassato di %.1f dB per non schiacciare" % info["abbassato_db"]
+            if info.get("limiter") is False:
+                testo += "  ·  senza limiter: volume abbassato di %.1f dB per non distorcere" % \
+                    info["abbassato_db"]
+            else:
+                testo += "  ·  volume abbassato di %.1f dB per non schiacciare" % info["abbassato_db"]
         self._libero(testo)
 
 

@@ -38,6 +38,7 @@ def elabora_uno(percorso, cartella_uscita, profilo, imp, formato=None):
     audio, sr, info_file = audio_io.leggi(percorso)
     p_file = analisi.analizza(audio, sr, os.path.basename(percorso))
     k = formato or audio_io.formato_simile(info_file)
+    imp = dict(imp, uscita_float=(k == "wav32f"))
     out, info = catena.elabora(audio, sr, profilo, p_file, imp)
     info["avvisi"] = controlli.avvisi(p_file, profilo)
     uscita = nome_uscita(percorso, cartella_uscita, k)

@@ -83,3 +83,15 @@ def test_interruttori_spenti():
     assert not (info["eq"] or info["stereo"] or info["calore"])
     # resta solo il limiter, che qui non ha niente da fare
     assert np.array_equal(out, piatto)
+
+
+def test_catena_senza_limiter():
+    rif, piatto = _coppia()
+    p_rif = analisi.analizza(rif, SR)
+    p_fil = analisi.analizza(piatto, SR)
+    imp = catena.impostazioni(limiter=False, volume="scelto", lufs_scelto=-6.0)
+    out, info = catena.elabora(piatto, SR, p_rif, p_fil, imp)
+    assert info["limiter"] is False and info["true_peak_db"] <= -1.0 + 0.02
+    imp_f = catena.impostazioni(limiter=False, volume="scelto", lufs_scelto=-6.0, uscita_float=True)
+    out_f, info_f = catena.elabora(piatto, SR, p_rif, p_fil, imp_f)
+    assert abs(info_f["lufs"] - (-6.0)) < 0.2

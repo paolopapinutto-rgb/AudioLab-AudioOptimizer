@@ -131,3 +131,19 @@ def test_non_schiacciare():
     assert isic["abbassato_db"] > 0
     assert isic["lufs"] < ip["lufs"]
     assert isic["true_peak_db"] <= -1.0 + 0.05
+
+
+def test_senza_limiter():
+    a, _ = _batteria(8)
+    # file float: volume esatto anche oltre 0 dB, forma d'onda solo scalata
+    out, info = loudness.applica_senza_limiter(a, SR, lufs_voluto=-8.0, tetto_db=-1.0,
+                                               uscita_float=True)
+    assert abs(info["lufs"] - (-8.0)) < 0.1
+    assert info["true_peak_db"] > 0.0 and info["abbassato_db"] == 0.0
+    k = out[:, 0] / np.where(a[:, 0] == 0, 1, a[:, 0])
+    assert np.allclose(k[a[:, 0] != 0], k[a[:, 0] != 0][0], rtol=1e-4)
+    # altri formati: volume abbassato, picchi sotto il tetto, nessuna distorsione
+    out2, info2 = loudness.applica_senza_limiter(a, SR, lufs_voluto=-8.0, tetto_db=-1.0)
+    assert info2["abbassato_db"] > 0
+    assert loudness.true_peak_db(out2) <= -1.0 + 0.02
+    assert info2["lufs"] < -8.0

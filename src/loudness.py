@@ -233,3 +233,37 @@ def applica(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None, corre
         "riduzione_tipica_db": tipica,
         "abbassato_db": abbassato,
     }
+
+
+def applica_senza_limiter(audio, sr, lufs_voluto=None, tetto_db=-1.0, lufs_attuale=None,
+                          uscita_float=False):
+    """Solo guadagno, senza clipper né limiter: i picchi non vengono toccati.
+
+    Con `uscita_float` (WAV 32 bit float) il volume è esatto anche se i picchi
+    superano 0 dB; altrimenti il guadagno viene ridotto quanto basta perché i
+    picchi veri restino sotto il tetto (abbassato_db > 0).
+    """
+    audio = np.asarray(audio, dtype=np.float32)
+    if audio.ndim == 1:
+        audio = audio[:, None]
+    if lufs_attuale is None and lufs_voluto is not None:
+        lufs_attuale = misura_lufs(audio, sr)
+    guadagno_db = 0.0
+    if lufs_voluto is not None and lufs_attuale is not None:
+        guadagno_db = lufs_voluto - lufs_attuale
+    abbassato = 0.0
+    tp = true_peak_db(audio) + guadagno_db
+    if not uscita_float and tp > tetto_db:
+        abbassato = tp - tetto_db
+        guadagno_db -= abbassato
+        tp = tetto_db
+    out = audio if guadagno_db == 0 else (audio * np.float32(10 ** (guadagno_db / 20.0))).astype(np.float32)
+    return out, {
+        "lufs": misura_lufs(out, sr),
+        "true_peak_db": tp,
+        "guadagno_db": guadagno_db,
+        "riduzione_max_db": 0.0,
+        "riduzione_tipica_db": 0.0,
+        "abbassato_db": abbassato,
+        "limiter": False,
+    }
