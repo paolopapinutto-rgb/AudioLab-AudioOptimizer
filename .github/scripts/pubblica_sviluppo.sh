@@ -95,6 +95,21 @@ if [ -f NOTE_RELEASE.md ] && head -1 NOTE_RELEASE.md | grep -qx "# AudioLab - Au
       echo "Release $UFF: https://github.com/$REPO/releases/download/$UFF/$(basename "$FILE")"
     done
   else
-    echo "Release $UFF già pubblicata da un altro commit: non la tocco."
+    # release già pubblicata da un altro commit: si aggiungono solo i file che
+    # mancano (per esempio il Mac Apple Silicon compilato dopo), senza toccare gli altri
+    PRESENTI=$(gh release view "$UFF" -R "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
+    AGGIUNTI=0
+    for FILE in "$@"; do
+      if printf '%s\n' "$PRESENTI" | grep -qx "$(basename "$FILE")"; then
+        echo "Release $UFF: $(basename "$FILE") c'è già, non lo tocco."
+      else
+        gh release upload "$UFF" "$FILE" -R "$REPO"
+        AGGIUNTI=1
+        echo "Release $UFF: aggiunto https://github.com/$REPO/releases/download/$UFF/$(basename "$FILE")"
+      fi
+    done
+    if [ "$AGGIUNTI" = 1 ]; then
+      gh release edit "$UFF" -R "$REPO" --notes-file NOTE_RELEASE.md >/dev/null
+    fi
   fi
 fi

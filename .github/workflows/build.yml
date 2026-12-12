@@ -143,9 +143,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Intel a ogni modifica; Apple Silicon solo su richiesta (Run workflow -> "Compila anche Mac")
+      # Intel a ogni modifica; Apple Silicon su richiesta (Run workflow -> "Compila anche Mac")
+      # oppure quando il messaggio del commit contiene "[apple silicon]"
       matrix:
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.mac) && '[{"os":"macos-15-intel","label":"Intel"},{"os":"macos-15","label":"AppleSilicon"}]' || '[{"os":"macos-15-intel","label":"Intel"}]') }}
+        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.mac) || contains(github.event.head_commit.message, '[apple silicon]')) && '[{"os":"macos-15-intel","label":"Intel"},{"os":"macos-15","label":"AppleSilicon"}]' || '[{"os":"macos-15-intel","label":"Intel"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

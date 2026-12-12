@@ -8,12 +8,13 @@ Prima versione ufficiale. AudioOptimizer analizza un brano che suona bene (il **
 |---|---|
 | Windows 10/11 (64 bit) | **AudioOptimizer_Windows.zip** |
 | Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.zip** |
+| Mac con chip M1, M2, M3, M4… (macOS 12 o più recente) | **AudioOptimizer_Mac_AppleSilicon.zip** |
 
-La versione per **Mac con chip M** (Apple Silicon) arriverà a parte.
+Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M…" = Apple Silicon, "Processore Intel…" = Intel.
 
 **Windows:** estrai lo zip dove vuoi (per esempio in Documenti) e avvia `AudioOptimizer.exe`.
 
-**Mac:** estrai lo zip, sposta la cartella AudioOptimizer col Finder dove vuoi tenerla (per esempio in Applicazioni), poi la prima volta tasto destro su AudioOptimizer.app → Apri → Apri (l'app non è firmata da Apple).
+**Mac:** estrai lo zip, sposta la cartella AudioOptimizer col Finder dove vuoi tenerla (per esempio in Applicazioni), poi la prima volta tasto destro su AudioOptimizer.app → Apri → Apri (l'app non è firmata da Apple). Se macOS dice che l'app "è danneggiata" (succede soprattutto sui Mac con chip M), apri il Terminale e scrivi `xattr -dr com.apple.quarantine ` seguito dalla cartella AudioOptimizer trascinata nella finestra, poi Invio.
 
 ## Cosa fa
 

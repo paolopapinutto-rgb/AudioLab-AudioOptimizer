@@ -10,6 +10,20 @@ Installazione:
 3. Primo avvio: tasto destro su AudioOptimizer.app -> Apri -> Apri
    (l'app non è firmata da Apple).
 
+Mac Intel o Mac con chip M?
+- Menu Apple -> Informazioni su questo Mac: "Chip Apple M..." = Apple
+  Silicon (serve AudioOptimizer_Mac_AppleSilicon.zip, macOS 12 o più
+  recente); "Processore Intel..." = Intel (AudioOptimizer_Mac_Intel.zip,
+  macOS 11 o più recente).
+
+Se macOS dice che l'app "è danneggiata" e non si può aprire
+(succede soprattutto sui Mac con chip M con le app non firmate da Apple):
+1. Apri il Terminale (Applicazioni -> Utility -> Terminale).
+2. Scrivi:  xattr -dr com.apple.quarantine
+   poi uno spazio, trascina nella finestra la cartella AudioOptimizer e
+   premi Invio.
+3. Riapri AudioOptimizer.app.
+
 La cartella AudioOptimizer ha due parti:
 - la BASE: AudioOptimizer.app (Python, Qt, librerie, FFmpeg). Si scarica una
   volta sola; cambia raramente.
