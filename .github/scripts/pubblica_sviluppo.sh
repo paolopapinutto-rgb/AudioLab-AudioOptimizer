@@ -2,7 +2,9 @@
 # Carica i file nella pre-release "sviluppo" (link fisso), spostando il tag
 # sul commit appena compilato. Uso: pubblica_sviluppo.sh FILE [FILE...]
 # Se la compilazione parte da un tag v… (es. v1.0), pubblica invece la release
-# ufficiale con le note di NOTE_RELEASE.md.
+# ufficiale con le note di NOTE_RELEASE.md. Dal ramo main, se NOTE_RELEASE.md è
+# intestato alla versione appena compilata e quella release non esiste ancora,
+# la crea (tag v<versione> su questo commit) oltre ad aggiornare "sviluppo".
 set -euo pipefail
 REPO="$GITHUB_REPOSITORY"
 if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [[ "${GITHUB_REF_NAME:-}" == v* ]]; then
@@ -66,3 +68,28 @@ for FILE in "$@"; do
   gh release upload "$TAG" "$FILE" -R "$REPO" --clobber
   echo "Pubblicato: https://github.com/$REPO/releases/download/$TAG/$(basename "$FILE")"
 done
+
+# release ufficiale dalla versione scritta in NOTE_RELEASE.md
+if [ -f NOTE_RELEASE.md ] && head -1 NOTE_RELEASE.md | grep -qx "# AudioLab - AudioOptimizer $VERSIONE" \
+   && [[ "$VERSIONE" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+  UFF="v$VERSIONE"
+  COMMIT_UFF=$(gh api "repos/$REPO/git/refs/tags/$UFF" --jq .object.sha 2>/dev/null || true)
+  if [ -z "$COMMIT_UFF" ]; then
+    gh release create "$UFF" -R "$REPO" --target "$GITHUB_SHA" --title "AudioOptimizer $VERSIONE" \
+      --notes-file NOTE_RELEASE.md >/dev/null 2>&1 || true   # due lavori insieme: lo crea il primo
+    sleep 5
+    COMMIT_UFF=$(gh api "repos/$REPO/git/refs/tags/$UFF" --jq .object.sha 2>/dev/null || true)
+  fi
+  if [ "$COMMIT_UFF" = "$GITHUB_SHA" ]; then
+    for FILE in "$@"; do
+      for prova in 1 2 3 4 5; do
+        if gh release upload "$UFF" "$FILE" -R "$REPO" --clobber; then break; fi
+        [ "$prova" = 5 ] && exit 1
+        sleep 10
+      done
+      echo "Release $UFF: https://github.com/$REPO/releases/download/$UFF/$(basename "$FILE")"
+    done
+  else
+    echo "Release $UFF già pubblicata da un altro commit: non la tocco."
+  fi
+fi
