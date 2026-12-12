@@ -585,7 +585,7 @@ class Finestra(QMainWindow):
         sv.addWidget(self.combo_formato)
         sv.addWidget(self.btn_salva)
         salva = _scheda(sv)
-        salva.setFixedWidth(340)
+        salva.setFixedWidth(300)
 
         # ascolto A/B
         self.btn_play = QPushButton("▶  Ascolta")
@@ -612,14 +612,18 @@ class Finestra(QMainWindow):
         r1.setSpacing(12)
         r1.addWidget(self.btn_play)
         r1.addLayout(seg_ab)
-        r1.addWidget(self.lbl_tempo)
         r1.addStretch(1)
-        r1.addWidget(self.chk_stesso_volume)
         r2 = QHBoxLayout()
-        r2.addWidget(_label("ESTRATTO DI 30 S DA", "etichetta"))
+        self.lbl_tempo.ensurePolished()
+        self.lbl_tempo.setMinimumWidth(self.lbl_tempo.fontMetrics().horizontalAdvance("00:00 / 00:00") + 8)
+        r2.addWidget(self.lbl_tempo)
+        r2.addSpacing(8)
+        r2.addWidget(_label("ESTRATTO DA", "etichetta"))
         r2.addWidget(self.cursore_estratto, 1)
         r2.addWidget(self.lbl_estratto)
         r2.addWidget(self.btn_forte)
+        r2.addSpacing(8)
+        r2.addWidget(self.chk_stesso_volume)
         av = QVBoxLayout()
         av.setSpacing(8)
         av.addLayout(r1)
@@ -1432,6 +1436,7 @@ class Finestra(QMainWindow):
         for b in self.gruppo_ab.buttons():
             if b.property("chiave") == "B":
                 b.setText("B  Risultato" if pronto else "B  Preparo…")
+            b.ensurePolished()  # così il carattere è quello del tema, non quello predefinito
             b.setMinimumWidth(max(118, b.fontMetrics().horizontalAdvance(b.text()) + 36))
 
     def _prepara_b(self):
