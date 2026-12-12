@@ -8,7 +8,7 @@ Prima versione ufficiale. AudioOptimizer analizza un brano che suona bene (il **
 |---|---|
 | Windows 10/11 (64 bit) | **AudioOptimizer_Windows.zip** |
 | Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.zip** |
-| Mac con chip M1, M2, M3, M4… (macOS 12 o più recente) | **AudioOptimizer_Mac_AppleSilicon.zip** |
+| Mac con chip M1, M2, M3, M4… (macOS 12.3 o più recente) | **AudioOptimizer_Mac_AppleSilicon.zip** |
 
 Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M…" = Apple Silicon, "Processore Intel…" = Intel.
 

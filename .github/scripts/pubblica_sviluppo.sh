@@ -108,8 +108,7 @@ if [ -f NOTE_RELEASE.md ] && head -1 NOTE_RELEASE.md | grep -qx "# AudioLab - Au
         echo "Release $UFF: aggiunto https://github.com/$REPO/releases/download/$UFF/$(basename "$FILE")"
       fi
     done
-    if [ "$AGGIUNTI" = 1 ]; then
-      gh release edit "$UFF" -R "$REPO" --notes-file NOTE_RELEASE.md >/dev/null
-    fi
+    # le note restano allineate a NOTE_RELEASE.md (stessa versione)
+    gh release edit "$UFF" -R "$REPO" --notes-file NOTE_RELEASE.md >/dev/null
   fi
 fi

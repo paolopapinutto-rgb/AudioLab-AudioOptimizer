@@ -12,7 +12,7 @@ Installazione:
 
 Mac Intel o Mac con chip M?
 - Menu Apple -> Informazioni su questo Mac: "Chip Apple M..." = Apple
-  Silicon (serve AudioOptimizer_Mac_AppleSilicon.zip, macOS 12 o più
+  Silicon (serve AudioOptimizer_Mac_AppleSilicon.zip, macOS 12.3 o più
   recente); "Processore Intel..." = Intel (AudioOptimizer_Mac_Intel.zip,
   macOS 11 o più recente).
 
