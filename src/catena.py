@@ -7,6 +7,7 @@ import numpy as np
 
 import analisi
 import declick
+import rumble
 import calore
 import eq_match
 import loudness
@@ -15,6 +16,7 @@ import stereo
 PREDEFINITE = {
     "restauro_attivo": False,      # restauro vinile (declick)
     "declick_sensibilita": "media",  # bassa / media / alta
+    "antirumble": False,           # passa-alto a 22 Hz contro il rombo del giradischi
     "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
     "eq_dettaglio": "medio",   # morbido / medio / preciso
@@ -164,8 +166,13 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
     if imp.get("restauro_attivo", False):
         prima = np.asarray(audio, dtype=np.float32)
         av("restauro", 0)
+        rombo = imp.get("antirumble", False)
+        q = 0.9 if rombo else 1.0   # quota del declick nella fase
         audio, info["clic"] = declick.applica(prima, sr, imp.get("declick_sensibilita", "media"),
-                                              lambda f: av("restauro", f))
+                                              lambda f: av("restauro", q * f))
+        if rombo:
+            audio = rumble.applica(audio, sr)
+            av("restauro", 1)
         info["restauro"] = True
         if tieni_rumore:  # per l'ascolto "Rumore tolto"
             info["rumore"] = prima - audio

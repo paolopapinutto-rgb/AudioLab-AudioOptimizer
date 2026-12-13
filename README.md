@@ -7,7 +7,7 @@ Si analizza una volta il brano di riferimento e si salva un **profilo**; il prof
 ## Funzioni previste
 
 - **Analisi del riferimento** e salvataggio del profilo: curva di equalizzazione, ampiezza stereo per bande, loudness (LUFS) e picchi; EQ e stereo si confrontano sulle parti forti del brano
-- **Restauro vinile**: declick che toglie i clic della puntina (sensibilità Bassa, Media o Alta), con ascolto del rumore tolto
+- **Restauro vinile**: declick che toglie i clic della puntina (sensibilità Bassa, Media o Alta) e anti-rumble contro il rombo del giradischi, con ascolto del rumore tolto
 - **EQ match** con curva ammorbidita e cursore "quanto applicare" (0-100%)
 - **Loudness**: uscita allo stesso LUFS del riferimento, con limiter
 - **Ampiezza stereo per bande** (Mid/Side)
@@ -83,6 +83,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.3 - restauro vinile: declick, ascolto «C  Rumore tolto» e contatore dei clic riparati
 - 1.3.1 - barra di avanzamento del salvataggio; tempo e «Stesso volume» nella riga dell'estratto
 - 1.3.2 - nella Serie la percentuale e la fase del file in corso
+- 1.4 - anti-rumble: toglie il rombo del giradischi sotto 22 Hz
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 

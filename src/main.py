@@ -36,7 +36,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.3.2"
+VERSIONE = "1.4"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -176,7 +176,7 @@ def _segmenti(genitore, voci, scelta):
     return gruppo, riga
 
 
-TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina dalle registrazioni da disco. "
+TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina e, se vuoi, il rombo del giradischi. "
                          "Lavora per primo, prima dell'EQ.")
 
 
@@ -409,6 +409,10 @@ class Finestra(QMainWindow):
                 ("alta", "Anche i clic piccoli: per dischi molto rovinati"))
         ], catena.PREDEFINITE["declick_sensibilita"])
         imp.addLayout(segd)
+        self.chk_antirumble = QCheckBox("Togli il rombo (sotto 22 Hz)")
+        self.chk_antirumble.setToolTip("Anti-rumble: toglie il rombo del motore del giradischi e il "
+                                       "«pompaggio» dei dischi ondulati, senza toccare i bassi della musica")
+        imp.addWidget(self.chk_antirumble)
         self.lbl_clic = _label(TESTO_RESTAURO_SPENTO, "etichetta", True)
         imp.addWidget(self.lbl_clic)
 
@@ -668,6 +672,7 @@ class Finestra(QMainWindow):
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
         self.int_restauro.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
         self.gruppo_declick.buttonClicked.connect(lambda _b: self._aggiorna_restauro())
+        self.chk_antirumble.toggled.connect(lambda _c: self._aggiorna_restauro())
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
         self.cursore_calore.valueChanged.connect(
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
@@ -780,6 +785,7 @@ class Finestra(QMainWindow):
         self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
         self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
+        self.chk_antirumble.setChecked(bool(imp["antirumble"]))
         self.int_limiter.setChecked(bool(imp["limiter"]))
         self.cursore.setValue(int(round(float(imp["eq_quantita"]) * 100)))
         self.cursore_stereo.setValue(int(round(float(imp["stereo_quantita"]) * 100)))
@@ -1246,6 +1252,7 @@ class Finestra(QMainWindow):
         return catena.impostazioni(
             restauro_attivo=self.int_restauro.isChecked(),
             declick_sensibilita=_scelta(self.gruppo_declick, "media"),
+            antirumble=self.chk_antirumble.isChecked(),
             eq_attivo=self.int_eq.isChecked(),
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
@@ -1366,7 +1373,7 @@ class Finestra(QMainWindow):
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
-        for b in self.gruppo_declick.buttons():
+        for b in list(self.gruppo_declick.buttons()) + [self.chk_antirumble]:
             b.setEnabled(self.int_restauro.isChecked())
         self._aggiorna_volume()
 
