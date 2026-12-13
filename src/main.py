@@ -36,7 +36,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.4"
+VERSIONE = "1.4.1"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -176,8 +176,12 @@ def _segmenti(genitore, voci, scelta):
     return gruppo, riga
 
 
-TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina e, se vuoi, il rombo del giradischi. "
+TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina e, se vuoi, il crepitio e il rombo del giradischi. "
                          "Lavora per primo, prima dell'EQ.")
+
+
+def _testo_crepitio(v):
+    return "Spento" if v <= 0 else "%d%%" % v
 
 
 def _clic(n):
@@ -409,6 +413,19 @@ class Finestra(QMainWindow):
                 ("alta", "Anche i clic piccoli: per dischi molto rovinati"))
         ], catena.PREDEFINITE["declick_sensibilita"])
         imp.addLayout(segd)
+        imp.addWidget(_label("DECRACKLE · CREPITIO", "etichetta"))
+        self.cursore_crepitio = QSlider(Qt.Horizontal)
+        self.cursore_crepitio.setRange(0, 100)
+        self.cursore_crepitio.setValue(int(catena.PREDEFINITE["decrackle_quantita"] * 100))
+        self.cursore_crepitio.setToolTip("Toglie il crepitio fitto e leggero che resta sotto i clic. "
+                                         "A zero è spento")
+        self.lbl_crepitio = _label(_testo_crepitio(self.cursore_crepitio.value()), "percentuale")
+        self.lbl_crepitio.setMinimumWidth(76)
+        self.lbl_crepitio.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        rcr = QHBoxLayout()
+        rcr.addWidget(self.cursore_crepitio, 1)
+        rcr.addWidget(self.lbl_crepitio)
+        imp.addLayout(rcr)
         self.chk_antirumble = QCheckBox("Togli il rombo (sotto 22 Hz)")
         self.chk_antirumble.setToolTip("Anti-rumble: toglie il rombo del motore del giradischi e il "
                                        "«pompaggio» dei dischi ondulati, senza toccare i bassi della musica")
@@ -467,6 +484,8 @@ class Finestra(QMainWindow):
         self.gruppo_precisione, segp = _segmenti(self, [
             ("bande", "Bande", "8 bande larghe: correzione prudente"),
             ("fine", "Fine", "Curva dei lati a 1/2 ottava: segue più da vicino il riferimento"),
+            ("eq", "EQ lati", "Equalizzatore separato sui lati: porta lo spettro dei lati su quello "
+                              "del riferimento, con il dettaglio scelto per l'EQ"),
         ], catena.PREDEFINITE["stereo_precisione"])
         imp.addLayout(segp)
         self.chk_bassi_mono = QCheckBox("Bassi in mono (sotto 120 Hz)")
@@ -609,7 +628,7 @@ class Finestra(QMainWindow):
             ("A", "A  Originale", "Il file com'è adesso"),
             ("B", "B  Risultato", "Il file con le impostazioni attuali"),
             ("C", "C  Rumore tolto", "Solo quello che il restauro vinile ha tolto: "
-                                     "devono sentirsi clic, non musica"),
+                                     "devono sentirsi clic e crepitio, non musica"),
         ], "B")
         self.lbl_tempo = _label("0:00 / 0:30", "tempo")
         self.chk_stesso_volume = QCheckBox("Stesso volume")
@@ -673,6 +692,8 @@ class Finestra(QMainWindow):
         self.int_restauro.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
         self.gruppo_declick.buttonClicked.connect(lambda _b: self._aggiorna_restauro())
         self.chk_antirumble.toggled.connect(lambda _c: self._aggiorna_restauro())
+        self.cursore_crepitio.valueChanged.connect(
+            lambda v: (self.lbl_crepitio.setText(_testo_crepitio(v)), self._programma_b()))
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
         self.cursore_calore.valueChanged.connect(
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
@@ -786,6 +807,7 @@ class Finestra(QMainWindow):
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
         self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
         self.chk_antirumble.setChecked(bool(imp["antirumble"]))
+        self.cursore_crepitio.setValue(int(round(float(imp["decrackle_quantita"]) * 100)))
         self.int_limiter.setChecked(bool(imp["limiter"]))
         self.cursore.setValue(int(round(float(imp["eq_quantita"]) * 100)))
         self.cursore_stereo.setValue(int(round(float(imp["stereo_quantita"]) * 100)))
@@ -959,7 +981,8 @@ class Finestra(QMainWindow):
                                        eq_match.DETTAGLI[imp["eq_dettaglio"]][0].lower())
                      if imp["eq_attivo"] else "EQ spento")
         parti.append("stereo %d%% (%s%s)" % (imp["stereo_quantita"] * 100,
-                                              "fine" if imp["stereo_precisione"] == "fine" else "bande",
+                                              {"fine": "fine", "eq": "EQ lati"}.get(
+                                                  imp["stereo_precisione"], "bande"),
                                               ", bassi in mono" if imp["bassi_mono"] else "")
                      if imp["stereo_attivo"] else "stereo spento")
         parti.append("calore %d%% (%s)" % (imp["calore_quantita"] * 100,
@@ -1253,6 +1276,7 @@ class Finestra(QMainWindow):
             restauro_attivo=self.int_restauro.isChecked(),
             declick_sensibilita=_scelta(self.gruppo_declick, "media"),
             antirumble=self.chk_antirumble.isChecked(),
+            decrackle_quantita=self.cursore_crepitio.value() / 100.0,
             eq_attivo=self.int_eq.isChecked(),
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
@@ -1373,7 +1397,8 @@ class Finestra(QMainWindow):
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
-        for b in list(self.gruppo_declick.buttons()) + [self.chk_antirumble]:
+        for b in list(self.gruppo_declick.buttons()) + [self.chk_antirumble, self.cursore_crepitio,
+                                                        self.lbl_crepitio]:
             b.setEnabled(self.int_restauro.isChecked())
         self._aggiorna_volume()
 
@@ -1400,6 +1425,8 @@ class Finestra(QMainWindow):
             {"nome": "Risultato", "colore": c["arancio"], "valori": list(fil + d)},
         ])
         self.grafico_corr.imposta(f, list(d))
+        if _scelta(self.gruppo_precisione, "bande") == "eq":
+            self._aggiorna_stereo()   # l'EQ dei lati dipende da quello generale
 
     # ------------------------------------------------------------------
     # ascolto A/B
@@ -1425,7 +1452,7 @@ class Finestra(QMainWindow):
             self.lbl_clic.setText(TESTO_RESTAURO_SPENTO)
         else:
             self.lbl_clic.setText("Ascolta «C  Rumore tolto» per controllare: devono sentirsi "
-                                  "solo clic, non musica.")
+                                  "solo clic e crepitio, non musica.")
         self._abilita_ascolto()
         self._programma_b()
 
@@ -1434,7 +1461,7 @@ class Finestra(QMainWindow):
             return
         if info and "clic" in info:
             self.lbl_clic.setText("Estratto di 30 s: %s riparati. Ascolta «C  Rumore tolto»: "
-                                  "devono sentirsi solo clic, non musica." % _clic(info["clic"]))
+                                  "devono sentirsi solo clic e crepitio, non musica." % _clic(info["clic"]))
 
     def _estratto_mosso(self, v):
         self.lbl_estratto.setText(_durata(v)[:-2])

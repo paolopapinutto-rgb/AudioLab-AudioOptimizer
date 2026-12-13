@@ -54,7 +54,6 @@ def _errore_previsione(x, sr, avanzamento=None):
     Il livello è una mediana mobile su circa 10 ms: segue la musica (dentro la
     coda di un rullante l'errore è naturalmente alto) ma non si fa alzare dai
     clic, che durano molto meno."""
-    from scipy.ndimage import median_filter
     from scipy.signal import lfilter
     n = len(x)
     err = np.zeros(n)
@@ -67,18 +66,25 @@ def _errore_previsione(x, sr, avanzamento=None):
         err[a:b] = lfilter(np.concatenate(([1.0], -coeff)), [1.0], x[pa:b])[a - pa:]
         if avanzamento and a % (BLOCCO * 64) == 0:
             avanzamento(a / n)
+    return err, livello_tipico(err, sr)
+
+
+def livello_tipico(err, sr):
+    """Livello tipico locale dell'errore di previsione (mediana mobile su ~10 ms)."""
+    from scipy.ndimage import median_filter
+    n = len(err)
     # mediana di |errore| a pezzetti di 32 campioni, poi mediana mobile su ~10 ms
     pezzo = 32
     m = n // pezzo
     if m < 3:
-        return err, np.full(n, max(np.median(np.abs(err)) / 0.6745, 1e-7))
+        return np.full(n, max(np.median(np.abs(err)) / 0.6745, 1e-7))
     med = np.median(np.abs(err[:m * pezzo]).reshape(m, pezzo), axis=1)
     k = max(3, int(0.010 * sr / pezzo) | 1)
     med = median_filter(med, size=k, mode="nearest")
     livello = np.repeat(med, pezzo)
     livello = np.concatenate((livello, np.full(n - len(livello), livello[-1])))
     pavimento = max(np.median(np.abs(err)) * 0.05, 1e-7)
-    return err, np.maximum(livello / 0.6745, pavimento)
+    return np.maximum(livello / 0.6745, pavimento)
 
 
 def trova(x, sr, sensibilita="media", avanzamento=None):

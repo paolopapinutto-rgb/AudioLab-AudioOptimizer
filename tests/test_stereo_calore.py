@@ -116,3 +116,41 @@ def test_precisione_fine_apre_solo_gli_alti():
     fine, bande = errore("fine"), errore("bande")
     print("errore lati 2.5-12 kHz: fine %.2f dB, bande %.2f dB" % (fine, bande))
     assert fine < bande - 1.0
+
+
+def test_eq_separato_sui_lati():
+    """EQ lati: lo spettro dei lati del file va verso quello del riferimento."""
+    import analisi
+    import catena
+    from scipy.signal import butter, sosfilt
+    sr = 44100
+    rng = np.random.default_rng(7)
+    n = sr * 12
+    mid = rng.standard_normal(n) * 0.1
+    lati_rif = rng.standard_normal(n) * 0.05
+    # file: stesso centro, lati con troppi alti (2-8 kHz +9 dB) e pochi medi-bassi
+    alti = sosfilt(butter(2, [2000, 8000], "bandpass", fs=sr, output="sos"), lati_rif)
+    bassi = sosfilt(butter(2, [150, 600], "bandpass", fs=sr, output="sos"), lati_rif)
+    lati_fil = lati_rif + 1.8 * alti - 0.6 * bassi
+    rif = np.stack([mid + lati_rif, mid - lati_rif], 1).astype(np.float32)
+    fil = np.stack([mid + lati_fil, mid - lati_fil], 1).astype(np.float32)
+    p_r = analisi.analizza(rif, sr, "rif")
+    p_f = analisi.analizza(fil, sr, "file")
+
+    def errore_lati(audio):
+        p = analisi.analizza(audio, sr, "x")
+        f = np.asarray(p["frequenze"])
+        sel = (f > 100) & (f < 12000)
+        return float(np.sqrt(np.mean((np.asarray(p["side_db"])[sel] - np.asarray(p_r["side_db"])[sel]) ** 2)))
+
+    base = dict(eq_attivo=False, calore_attivo=False, volume="invariato", limiter=False,
+                stereo_quantita=1.0)
+    prima = errore_lati(fil)
+    out_eq, _ = catena.elabora(fil, sr, p_r, p_f, catena.impostazioni(stereo_precisione="eq", **base))
+    out_bande, _ = catena.elabora(fil, sr, p_r, p_f, catena.impostazioni(stereo_precisione="bande", **base))
+    e_eq, e_bande = errore_lati(out_eq), errore_lati(out_bande)
+    print("errore lati: prima %.2f dB, bande %.2f dB, EQ lati %.2f dB" % (prima, e_bande, e_eq))
+    assert e_eq < prima / 2 and e_eq < e_bande
+    # il centro non cambia
+    m_out = 0.5 * (out_eq[:, 0] + out_eq[:, 1])
+    assert np.max(np.abs(m_out - mid)) < 1e-3

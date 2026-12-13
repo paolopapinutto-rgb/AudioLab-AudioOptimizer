@@ -7,6 +7,7 @@ import numpy as np
 
 import analisi
 import declick
+import decrackle
 import rumble
 import calore
 import eq_match
@@ -16,6 +17,7 @@ import stereo
 PREDEFINITE = {
     "restauro_attivo": False,      # restauro vinile (declick)
     "declick_sensibilita": "media",  # bassa / media / alta
+    "decrackle_quantita": 0.0,     # crepitio: 0 = spento
     "antirumble": False,           # passa-alto a 22 Hz contro il rombo del giradischi
     "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
@@ -23,7 +25,7 @@ PREDEFINITE = {
     "stereo_attivo": True,
     "stereo_quantita": 0.5,    # 0..1
     "bassi_mono": False,
-    "stereo_precisione": "bande",  # bande / fine
+    "stereo_precisione": "bande",  # bande / fine / eq (EQ separato sui lati)
     "calore_attivo": False,
     "calore_quantita": 0.2,    # 0..1
     "calore_carattere": "nastro",
@@ -82,6 +84,22 @@ def correzione_lati(imp, profilo_rif, profilo_file):
             profilo_rif["frequenze"][:n],
             analisi.dato(profilo_rif, "mid_db", forti)[:n], analisi.dato(profilo_rif, "side_db", forti)[:n],
             analisi.dato(profilo_file, "mid_db", forti)[:n], analisi.dato(profilo_file, "side_db", forti)[:n],
+            imp["stereo_quantita"], imp["bassi_mono"])
+        if np.max(np.abs(curva)) <= 0.05:
+            return None
+        return f, curva, stereo.bande_da_curva(bande_file, f, curva)
+    if imp.get("stereo_precisione") == "eq" and profilo_rif is not None:
+        # EQ separato sui lati: con il dettaglio scelto per l'EQ
+        n = min(len(profilo_rif["frequenze"]), len(profilo_file["frequenze"]))
+        curva_eq = np.zeros(n)
+        if imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
+            curva_eq = eq_match.correzione(profilo_rif, profilo_file, imp["eq_dettaglio"],
+                                           imp["eq_quantita"])[1][:n]
+        f, curva = stereo.curva_eq_lati(
+            profilo_rif["frequenze"][:n],
+            analisi.dato(profilo_rif, "mid_db", forti)[:n], analisi.dato(profilo_rif, "side_db", forti)[:n],
+            analisi.dato(profilo_file, "mid_db", forti)[:n], analisi.dato(profilo_file, "side_db", forti)[:n],
+            curva_eq, eq_match.DETTAGLI.get(imp["eq_dettaglio"], eq_match.DETTAGLI["medio"])[1],
             imp["stereo_quantita"], imp["bassi_mono"])
         if np.max(np.abs(curva)) <= 0.05:
             return None
@@ -167,9 +185,14 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
         prima = np.asarray(audio, dtype=np.float32)
         av("restauro", 0)
         rombo = imp.get("antirumble", False)
-        q = 0.9 if rombo else 1.0   # quota del declick nella fase
+        crepitio = float(imp.get("decrackle_quantita", 0.0))
+        q = 0.9 if rombo else 1.0          # quota di declick + decrackle nella fase
+        qc = q * 0.7 if crepitio > 0 else q  # quota del solo declick
         audio, info["clic"] = declick.applica(prima, sr, imp.get("declick_sensibilita", "media"),
-                                              lambda f: av("restauro", q * f))
+                                              lambda f: av("restauro", qc * f))
+        if crepitio > 0:
+            audio, _ = decrackle.applica(audio, sr, crepitio,
+                                         lambda f: av("restauro", qc + (q - qc) * f))
         if rombo:
             audio = rumble.applica(audio, sr)
             av("restauro", 1)
