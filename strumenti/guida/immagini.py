@@ -167,6 +167,8 @@ def passo5():
     d.findChild(QTabWidget).setCurrentIndex(1)
     salva(d, "impostazioni.png")
     d.close()
+    f.imp.q.setValue("chiedi_salvare", False)   # niente domanda di salvataggio all'uscita
+    f.close()
     app.quit()
 
 

@@ -38,7 +38,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.6.1"
+VERSIONE = "1.6.2"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -277,6 +277,10 @@ class Finestra(QMainWindow):
         self.schede.addTab(self._scheda_elabora(), "Elabora")
         self.uscita_serie_scelta = False
         self.lavoro_serie = None
+        self._firma_salvata = None      # regolazioni dell'ultimo salvataggio del brano aperto
+        self._firma_in_corso = None
+        self._dopo_salvataggio = None   # "chiudi" / "riavvia" quando si salva uscendo
+        self._riavvia = False
         self.schede.addTab(self._scheda_serie(), "Serie")
         self.schede.currentChanged.connect(lambda _i: self._aggiorna_serie())
 
@@ -845,10 +849,9 @@ class Finestra(QMainWindow):
         r = QMessageBox.question(self, NOME_APP, "Versione %s installata.\n\n"
                                  "Riavviare adesso il programma per usarla?" % versione)
         if r == QMessageBox.Yes:
-            from PySide6.QtCore import QProcess
-            self.lettore.chiudi()
-            QProcess.startDetached(sys.executable, [])
-            QApplication.quit()
+            # passa dalla chiusura normale: chiede se salvare e ricorda le regolazioni
+            self._riavvia = True
+            self.close()
 
     # ------------------------------------------------------------------
     # informazioni e impostazioni
@@ -1735,7 +1738,53 @@ class Finestra(QMainWindow):
             _durata(self.inizio_estratto + self.lettore.secondi())[:-2],
             _durata(self.inizio_estratto + self.lettore.durata())[:-2]))
 
+    def _firma(self):
+        """Ciò che decide il file salvato: brano aperto, riferimento, regolazioni e formato."""
+        import json
+        d = dict(self._impostazioni(), formato=self.combo_formato.currentData(),
+                 riferimento=(self.profilo or {}).get("brano"),
+                 brano=(self.info or {}).get("percorso"))
+        return json.dumps(d, sort_keys=True, default=str)
+
+    def _da_salvare(self):
+        return self.audio is not None and self._firma() != self._firma_salvata
+
     def closeEvent(self, e):
+        riavvia, self._riavvia = self._riavvia, False
+        if self.lavoro is not None and self._dopo_salvataggio:
+            e.ignore()          # salvataggio in corso: si chiude appena finisce
+            return
+        if self.lavoro_serie is not None:
+            r = QMessageBox.question(self, NOME_APP, "È in corso una Serie: chiudendo, il lavoro si ferma "
+                                     "dopo il file in corso.\n\nChiudere comunque?")
+            if r != QMessageBox.Yes:
+                e.ignore()
+                return
+            self._ferma_serie()
+        if self.imp.get("chiedi_salvare") and self._da_salvare():
+            box = QMessageBox(self)
+            box.setWindowTitle(NOME_APP)
+            box.setIcon(QMessageBox.Question)
+            box.setText("Il brano «%s» non è stato salvato con le regolazioni attuali."
+                        % os.path.basename(self.info["percorso"]))
+            box.setInformativeText("Vuoi salvarlo prima di %s?" % ("riavviare" if riavvia else "chiudere"))
+            b_salva = box.addButton("Salva…", QMessageBox.AcceptRole)
+            b_no = box.addButton("Non salvare", QMessageBox.DestructiveRole)
+            box.addButton("Annulla", QMessageBox.RejectRole)
+            box.setDefaultButton(b_salva)
+            box.exec()
+            scelto = box.clickedButton()
+            if scelto is b_salva:
+                e.ignore()
+                if self.lavoro is None and self.salva() is not False and self.lavoro is not None:
+                    self._dopo_salvataggio = "riavvia" if riavvia else "chiudi"
+                return
+            if scelto is not b_no:
+                e.ignore()
+                return
+        if riavvia:
+            from PySide6.QtCore import QProcess
+            QProcess.startDetached(sys.executable, [])
         self.lettore.chiudi()
         try:
             if self.imp.get("ricorda_regolazioni"):
@@ -1764,6 +1813,7 @@ class Finestra(QMainWindow):
 
     def _aperto(self, risultato):
         self.audio, self.frequenza, self.info, self.profilo_file = risultato
+        self._firma_salvata = None
         i = self.info
         formato = i["codec"]
         senza_perdita = i["codec"].startswith("pcm_") or i["codec"] in ("flac", "alac", "wavpack", "ape")
@@ -1808,19 +1858,21 @@ class Finestra(QMainWindow):
             self, "Salva come", proposto, "%s (*%s)" % (descr, est)
         )
         if not percorso:
-            return
+            return False
         self.imp.ricorda_cartella("salva", percorso)
         if not percorso.lower().endswith(est):
             percorso += est
         if os.path.abspath(percorso) == os.path.abspath(self.info["percorso"]):
             QMessageBox.warning(self, NOME_APP, "Scegli un nome diverso dal file originale.")
-            return
+            return False
+        self._firma_in_corso = self._firma()
         self._occupato("Elaborazione e salvataggio…")
         lavoro = Lavoro(self._elabora_e_scrivi, percorso, self.audio, self.frequenza, k,
                         self.info["percorso"], self.profilo, self.profilo_file, self._impostazioni())
         lavoro.args += (lavoro.segnali.progresso.emit,)
         lavoro.segnali.progresso.connect(self._progresso_salva)
-        lavoro.segnali.errore.connect(lambda _m: self._mostra_barra_salva(False))
+        lavoro.segnali.errore.connect(lambda _m: (self._mostra_barra_salva(False),
+                                                  setattr(self, "_dopo_salvataggio", None)))
         self._mostra_barra_salva(True)
         self._avvia(lavoro, self._salvato)
 
@@ -1852,6 +1904,12 @@ class Finestra(QMainWindow):
 
     def _salvato(self, risultato):
         self._mostra_barra_salva(False)
+        self._firma_salvata = self._firma_in_corso
+        if self._dopo_salvataggio:
+            # si stava chiudendo (o riavviando): finito il salvataggio, si continua
+            self._riavvia = self._dopo_salvataggio == "riavvia"
+            self._dopo_salvataggio = None
+            QTimer.singleShot(300, self.close)
         percorso, info = risultato
         testo = "Salvato: %s" % os.path.basename(percorso)
         if "clic" in info:

@@ -392,7 +392,10 @@ def contenuto():
                "<b>Ripristina le regolazioni predefinite</b> torna ai valori di fabbrica.",
                "<b>Ricorda le ultime cartelle usate</b> per aprire e salvare.",
                "<b>Controlla gli aggiornamenti all'avvio</b> (spento di default: senza la spunta il programma "
-               "va su internet solo quando premi Aggiorna).")
+               "va su internet solo quando premi Aggiorna).",
+               "<b>Chiedi di salvare il brano se non è stato salvato</b> (acceso di default): chiudendo il "
+               "programma, o riavviandolo dopo un aggiornamento, se il brano aperto non è stato salvato con "
+               "le regolazioni attuali puoi scegliere <i>Salva…</i>, <i>Non salvare</i> o <i>Annulla</i>.")
     s.append(PageBreak())
 
     # --- 9 ---

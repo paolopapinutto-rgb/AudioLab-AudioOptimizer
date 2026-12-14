@@ -180,6 +180,10 @@ class FinestraInfo(QDialog):
             "Controlla gli aggiornamenti all'avvio (si collega a GitHub)", "controlla_aggiornamenti")
         for c in (self.chk_profilo, self.chk_regolazioni, self.chk_cartelle, self.chk_aggiorna):
             lay.addWidget(c)
+        lay.addWidget(_label("Chiusura", "sezione"))
+        self.chk_chiedi = self._casella(
+            "Chiedi di salvare il brano se non è stato salvato", "chiedi_salvare")
+        lay.addWidget(self.chk_chiedi)
 
         lay.addWidget(_separatore())
         btn_ripristina = QPushButton("Ripristina le regolazioni predefinite")

@@ -91,6 +91,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.5 - de-hiss (riduzione del fruscio) nel restauro vinile; preset salvabili con un nome
 - 1.6 - Ambienza (riverbero leggero: stanza, sala, piatto); regolazioni divise in schede
 - 1.6.1 - guida PDF aggiornata: schede, preset, de-hiss, Ambienza
+- 1.6.2 - alla chiusura e al riavvio dopo un aggiornamento chiede se salvare il brano; il riavvio ricorda le regolazioni
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 
