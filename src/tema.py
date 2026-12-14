@@ -129,6 +129,23 @@ def _foglio_stile(c):
     QTabBar::tab:selected { background: %(accento)s; color: %(accento_testo)s; }
     QTabBar::tab:hover:!selected { background: %(pannello2)s; color: %(testo)s; }
 
+    /* schede delle regolazioni: linguette classiche attaccate al riquadro */
+    QTabWidget#regolazioni::pane {
+        border: 1px solid %(bordo)s; border-radius: 8px; border-top-left-radius: 0;
+        background: %(sfondo)s; top: -1px;
+    }
+    QTabWidget#regolazioni QTabBar::tab {
+        background: %(pannello2)s; color: %(testo2)s; font-weight: 600; font-size: 12px;
+        padding: 7px 6px; margin-right: 2px; min-width: 20px;
+        border: 1px solid %(bordo)s; border-bottom: none;
+        border-radius: 0; border-top-left-radius: 7px; border-top-right-radius: 7px;
+    }
+    QTabWidget#regolazioni QTabBar::tab:last { margin-right: 0; }
+    QTabWidget#regolazioni QTabBar::tab:selected {
+        background: %(sfondo)s; color: %(accento)s; border-color: %(bordo)s;
+    }
+    QTabWidget#regolazioni QTabBar::tab:hover:!selected { background: %(bordo)s; color: %(testo)s; }
+
     QFrame#separatore { background: %(bordo)s; border: none; }
     QDoubleSpinBox, QSpinBox {
         background: %(pannello2)s; border: 1px solid %(bordo)s; border-radius: 8px;

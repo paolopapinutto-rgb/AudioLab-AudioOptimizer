@@ -9,6 +9,7 @@ Si analizza una volta il brano di riferimento e si salva un **profilo**; il prof
 - **Analisi del riferimento** e salvataggio del profilo: curva di equalizzazione, ampiezza stereo per bande, loudness (LUFS) e picchi; EQ e stereo si confrontano sulle parti forti del brano
 - **Restauro vinile**: declick che toglie i clic della puntina (sensibilità Bassa, Media o Alta), decrackle contro il crepitio, de-hiss contro il fruscio e anti-rumble contro il rombo del giradischi, con ascolto del rumore tolto
 - **Preset**: salvi tutte le regolazioni con un nome (per esempio «Vinile anni '70» o «Club») e le richiami con un clic
+- **Ambienza**: un riverbero leggero (stanza, sala o piatto) per i file troppo secchi, senza coda sui bassi
 - **EQ match** con curva ammorbidita e cursore "quanto applicare" (0-100%)
 - **Loudness**: uscita allo stesso LUFS del riferimento, con limiter
 - **Ampiezza stereo per bande** (Mid/Side), con precisione Bande, Fine o EQ lati (equalizzatore separato sui lati)
@@ -88,6 +89,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.4.1 - decrackle: toglie il crepitio fitto del vinile (cursore, spento di default); EQ separato sui lati (precisione «EQ lati» nell'ampiezza stereo)
 - 1.4.2 - guida PDF aggiornata: restauro vinile, EQ lati, ascolto C, barre di avanzamento
 - 1.5 - de-hiss (riduzione del fruscio) nel restauro vinile; preset salvabili con un nome
+- 1.6 - Ambienza (riverbero leggero: stanza, sala, piatto); regolazioni divise in schede
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 

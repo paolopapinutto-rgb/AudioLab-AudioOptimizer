@@ -24,6 +24,7 @@ import audio_io  # noqa: E402
 import calore  # noqa: E402
 import catena  # noqa: E402
 import controlli  # noqa: E402
+import ambienza  # noqa: E402
 import declick  # noqa: E402
 import preset  # noqa: E402
 import loudness  # noqa: E402
@@ -37,7 +38,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.5"
+VERSIONE = "1.6"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -397,9 +398,18 @@ class Finestra(QMainWindow):
         g.addWidget(self.grafico_corr, 1)
         grafici = _scheda(g)
 
-        # --- pannello impostazioni ---
-        imp = QVBoxLayout()
-        imp.setSpacing(8)
+        # --- pannello impostazioni: preset in cima, poi una scheda per sezione ---
+        pagine = []
+
+        def nuova_pagina(titolo):
+            lay = QVBoxLayout()
+            lay.setSpacing(8)
+            pagine.append((titolo, lay))
+            return lay
+
+        testa = QVBoxLayout()
+        testa.setSpacing(8)
+        imp = testa
 
         # Preset
         imp.addWidget(_label("PRESET", "etichetta"))
@@ -416,10 +426,7 @@ class Finestra(QMainWindow):
         rp.addWidget(self.btn_salva_preset)
         rp.addWidget(self.btn_elimina_preset)
         imp.addLayout(rp)
-        imp.addSpacing(10)
-        imp.addWidget(_separatore())
-        imp.addSpacing(4)
-
+        imp = nuova_pagina("Vinile")
         # Restauro vinile
         riga, self.int_restauro = _titolo_con_interruttore(
             "Restauro vinile", catena.PREDEFINITE["restauro_attivo"],
@@ -466,10 +473,7 @@ class Finestra(QMainWindow):
         self.lbl_clic = _label(TESTO_RESTAURO_SPENTO, "etichetta", True)
         imp.addWidget(self.lbl_clic)
 
-        imp.addSpacing(10)
-        imp.addWidget(_separatore())
-        imp.addSpacing(4)
-
+        imp = nuova_pagina("EQ")
         # Equalizzazione
         riga, self.int_eq = _titolo_con_interruttore(
             "Equalizzazione", catena.PREDEFINITE["eq_attivo"], "Accendi o spegni l'EQ match")
@@ -494,10 +498,7 @@ class Finestra(QMainWindow):
         ], catena.PREDEFINITE["eq_dettaglio"])
         imp.addLayout(seg)
 
-        imp.addSpacing(10)
-        imp.addWidget(_separatore())
-        imp.addSpacing(4)
-
+        imp = nuova_pagina("Stereo")
         # Ampiezza stereo
         riga, self.int_stereo = _titolo_con_interruttore(
             "Ampiezza stereo", catena.PREDEFINITE["stereo_attivo"], "Accendi o spegni l'ampiezza stereo")
@@ -529,10 +530,7 @@ class Finestra(QMainWindow):
         self.lbl_stereo_nota = _label("", "etichetta", True)
         imp.addWidget(self.lbl_stereo_nota)
 
-        imp.addSpacing(10)
-        imp.addWidget(_separatore())
-        imp.addSpacing(4)
-
+        imp = nuova_pagina("Calore")
         # Calore
         riga, self.int_calore = _titolo_con_interruttore(
             "Calore", catena.PREDEFINITE["calore_attivo"], "Accendi o spegni il calore")
@@ -557,10 +555,34 @@ class Finestra(QMainWindow):
         imp.addWidget(_label("Aggiunge armoniche e un leggero rialzo dei medio-bassi. "
                              "Dal 10 al 30% di solito basta.", "etichetta", True))
 
-        imp.addSpacing(10)
-        imp.addWidget(_separatore())
-        imp.addSpacing(4)
+        imp = nuova_pagina("Ambienza")
+        # Ambienza
+        riga, self.int_ambienza = _titolo_con_interruttore(
+            "Ambienza", catena.PREDEFINITE["ambienza_attivo"], "Accendi o spegni il riverbero leggero")
+        imp.addLayout(riga)
+        imp.addWidget(_label("QUANTITÀ", "etichetta"))
+        self.cursore_ambienza = QSlider(Qt.Horizontal)
+        self.cursore_ambienza.setRange(0, 100)
+        self.cursore_ambienza.setValue(int(catena.PREDEFINITE["ambienza_quantita"] * 100))
+        self.lbl_ambienza = _label("%d%%" % self.cursore_ambienza.value(), "percentuale")
+        self.lbl_ambienza.setMinimumWidth(76)
+        self.lbl_ambienza.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        ra = QHBoxLayout()
+        ra.addWidget(self.cursore_ambienza, 1)
+        ra.addWidget(self.lbl_ambienza)
+        imp.addLayout(ra)
+        imp.addWidget(_label("AMBIENTE", "etichetta"))
+        self.gruppo_ambienza, sega = _segmenti(self, [
+            ("stanza", ambienza.TIPI["stanza"][0], "Piccola stanza: coda corta, appena un po' d'aria"),
+            ("sala", ambienza.TIPI["sala"][0], "Sala: coda più lunga e morbida"),
+            ("piatto", ambienza.TIPI["piatto"][0], "Piatto (plate): coda densa e brillante, da studio"),
+        ], catena.PREDEFINITE["ambienza_tipo"])
+        imp.addLayout(sega)
+        imp.addWidget(_label("Aggiunge un po' di «stanza» ai file troppo secchi. Non tocca i bassi e sta "
+                             "più sui lati che al centro. Dal 15 al 35% di solito basta.",
+                             "etichetta", True))
 
+        imp = nuova_pagina("Volume")
         # Volume
         riga, self.int_limiter = _titolo_con_interruttore(
             "Volume e limiter", catena.PREDEFINITE["limiter"],
@@ -602,21 +624,31 @@ class Finestra(QMainWindow):
         imp.addWidget(self.lbl_uscita)
         self.lbl_limiter = _label("", "limiter", True)
         imp.addWidget(self.lbl_limiter)
-        imp.addStretch(1)
 
-        contenuto = QWidget()
-        contenuto.setObjectName("trasparente")
-        imp.setContentsMargins(16, 14, 16, 14)
-        contenuto.setLayout(imp)
-        scorri = QScrollArea()
-        scorri.setWidgetResizable(True)
-        scorri.setFrameShape(QFrame.NoFrame)
-        scorri.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scorri.setWidget(contenuto)
-        scorri.setObjectName("trasparente")
+        self.schede_reg = QTabWidget()
+        self.schede_reg.setObjectName("regolazioni")
+        self.schede_reg.setDocumentMode(True)   # così le linguette si allargano a tutta la riga
+        self.schede_reg.tabBar().setUsesScrollButtons(False)
+        self.schede_reg.tabBar().setExpanding(True)
+        self.schede_reg.tabBar().setDrawBase(False)
+        for titolo, lay in pagine:
+            lay.addStretch(1)
+            lay.setContentsMargins(14, 12, 14, 12)
+            contenuto = QWidget()
+            contenuto.setObjectName("trasparente")
+            contenuto.setLayout(lay)
+            scorri = QScrollArea()   # solo se la finestra è molto bassa
+            scorri.setWidgetResizable(True)
+            scorri.setFrameShape(QFrame.NoFrame)
+            scorri.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            scorri.setWidget(contenuto)
+            scorri.setObjectName("trasparente")
+            self.schede_reg.addTab(scorri, titolo)
         contenitore = QVBoxLayout()
-        contenitore.setContentsMargins(0, 0, 0, 0)
-        contenitore.addWidget(scorri)
+        contenitore.setContentsMargins(14, 14, 14, 14)
+        contenitore.setSpacing(10)
+        contenitore.addLayout(testa)
+        contenitore.addWidget(self.schede_reg, 1)
         pannello = QFrame()
         pannello.setObjectName("scheda")
         pannello.setLayout(contenitore)
@@ -722,6 +754,10 @@ class Finestra(QMainWindow):
         self.int_eq.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_anteprima()))
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
+        self.int_ambienza.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
+        self.cursore_ambienza.valueChanged.connect(
+            lambda v: (self.lbl_ambienza.setText("%d%%" % v), self._programma_b()))
+        self.gruppo_ambienza.buttonClicked.connect(lambda _b: self._programma_b())
         self.int_restauro.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
         self.gruppo_declick.buttonClicked.connect(lambda _b: self._aggiorna_restauro())
         self.chk_antirumble.toggled.connect(lambda _c: self._aggiorna_restauro())
@@ -905,6 +941,8 @@ class Finestra(QMainWindow):
         self.int_eq.setChecked(bool(imp["eq_attivo"]))
         self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
+        self.int_ambienza.setChecked(bool(imp["ambienza_attivo"]))
+        self.cursore_ambienza.setValue(int(round(float(imp["ambienza_quantita"]) * 100)))
         self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
         self.chk_antirumble.setChecked(bool(imp["antirumble"]))
         self.cursore_crepitio.setValue(int(round(float(imp["decrackle_quantita"]) * 100)))
@@ -917,6 +955,7 @@ class Finestra(QMainWindow):
         scegli(self.gruppo_dettaglio, imp["eq_dettaglio"])
         scegli(self.gruppo_precisione, imp["stereo_precisione"])
         scegli(self.gruppo_calore, imp["calore_carattere"])
+        scegli(self.gruppo_ambienza, imp["ambienza_tipo"])
         scegli(self.gruppo_volume, imp["volume"])
         self.chk_bassi_mono.setChecked(bool(imp["bassi_mono"]))
         self.chk_non_schiacciare.setChecked(bool(imp["non_schiacciare"]))
@@ -1382,6 +1421,9 @@ class Finestra(QMainWindow):
             eq_attivo=self.int_eq.isChecked(),
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
+            ambienza_attivo=self.int_ambienza.isChecked(),
+            ambienza_quantita=self.cursore_ambienza.value() / 100.0,
+            ambienza_tipo=_scelta(self.gruppo_ambienza, "stanza"),
             eq_quantita=self._quantita(),
             eq_dettaglio=self._dettaglio(),
             stereo_quantita=self.cursore_stereo.value() / 100.0,
@@ -1499,6 +1541,9 @@ class Finestra(QMainWindow):
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
+        am = self.int_ambienza.isChecked()
+        for w in [self.cursore_ambienza, self.lbl_ambienza] + list(self.gruppo_ambienza.buttons()):
+            w.setEnabled(am)
         for b in list(self.gruppo_declick.buttons()) + [self.chk_antirumble, self.cursore_crepitio,
                                                         self.lbl_crepitio, self.cursore_fruscio,
                                                         self.lbl_fruscio]:

@@ -5,6 +5,7 @@ Usata sia per il singolo file sia (più avanti) per l'elaborazione in serie.
 
 import numpy as np
 
+import ambienza
 import analisi
 import declick
 import decrackle
@@ -31,6 +32,9 @@ PREDEFINITE = {
     "calore_attivo": False,
     "calore_quantita": 0.2,    # 0..1
     "calore_carattere": "nastro",
+    "ambienza_attivo": False,      # riverbero leggero
+    "ambienza_quantita": 0.25,
+    "ambienza_tipo": "stanza",     # stanza / sala / piatto
     "volume": "riferimento",   # riferimento / scelto / invariato
     "lufs_scelto": -14.0,
     "tetto_db": -1.0,
@@ -120,6 +124,7 @@ FASI = {
     "eq": ("Equalizzazione", 1.0),
     "stereo": ("Ampiezza stereo", 0.5),
     "calore": ("Calore", 3.0),
+    "ambienza": ("Ambienza", 1.5),
     "volume": ("Volume e limiter", 10.0),
     "scrittura": ("Scrittura del file", 1.0),
 }
@@ -139,6 +144,8 @@ def fasi_attive(imp, profilo_rif, profilo_file, formato=None, lettura=False):
         f.append("stereo")
     if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
         f.append("calore")
+    if imp.get("ambienza_attivo", False) and imp.get("ambienza_quantita", 0) > 0:
+        f.append("ambienza")
     f.append("volume")
     if formato is not None:
         f.append("scrittura")
@@ -229,6 +236,11 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
         av("calore", 0)
         audio = calore.applica(audio, sr, imp["calore_quantita"], imp["calore_carattere"])
         info["calore"] = True
+    info["ambienza"] = False
+    if imp.get("ambienza_attivo", False) and imp.get("ambienza_quantita", 0) > 0:
+        av("ambienza", 0)
+        audio = ambienza.applica(audio, sr, imp["ambienza_quantita"], imp.get("ambienza_tipo", "stanza"))
+        info["ambienza"] = True
     return audio, info
 
 
@@ -239,7 +251,7 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp, avanzamento=None):
                           avanzamento=av)
     av("volume", 0)
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
-    cambiato = info["stereo"] or info["calore"] or info["restauro"]
+    cambiato = info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
     lufs_ora = profilo_file.get("lufs") if not cambiato else None
     if not imp.get("limiter", True):
         audio, vol = loudness.applica_senza_limiter(audio, sr, lufs_obiettivo(imp, profilo_rif),
@@ -297,7 +309,7 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
     pezzo, info = _timbro(pezzo, sr, profilo_rif, profilo_file, imp, lufs_pezzo, tieni_rumore=True)
     restauro = {k: info[k] for k in ("clic", "rumore") if k in info}
     lufs_brano = profilo_file.get("lufs")
-    cambiato = info["stereo"] or info["calore"] or info["restauro"]
+    cambiato = info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
     if cambiato and lufs_pezzo is not None and lufs_brano is not None:
         # restauro, stereo e calore cambiano un po' il volume: si stima sul pezzo di quanto
         dopo = loudness.misura_lufs(pezzo, sr)
