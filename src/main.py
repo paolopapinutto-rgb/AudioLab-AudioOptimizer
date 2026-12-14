@@ -36,7 +36,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.4.1"
+VERSIONE = "1.4.2"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 

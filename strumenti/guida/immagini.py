@@ -66,7 +66,10 @@ os.makedirs(cartella)
 rif = os.path.join(cartella, "Riferimento - Brano che suona bene.wav")
 piatto = os.path.join(cartella, "Brano piatto.flac")
 audio_io.scrivi(rif, brano(90, 0.7, 1.6, 0.6, 0.95), SR, "wav24")
-audio_io.scrivi(piatto, brano(90, 0.25, 0.3, -0.4, 0.5), SR, "flac24")
+piatto_audio = brano(90, 0.25, 0.3, -0.4, 0.5)
+for i in rng.integers(SR, len(piatto_audio) - SR, 160):   # qualche clic da vinile
+    piatto_audio[i:i + 3, int(rng.integers(0, 2))] += rng.choice([-1, 1]) * 0.3
+audio_io.scrivi(piatto, piatto_audio, SR, "flac24")
 serie = os.path.join(cartella, "Set del sabato")
 os.makedirs(serie)
 for i, nome in enumerate(["01 Apertura.mp3", "02 Groove.flac", "03 Picco.wav", "04 Chiusura.m4a"]):
@@ -113,9 +116,31 @@ def passo4():
     sa.verticalScrollBar().setValue(sa.verticalScrollBar().maximum())
     app.processEvents()
     salva(sa.parentWidget(), "volume.png")
-    sa.verticalScrollBar().setValue(330)
+    from PySide6.QtCore import QPoint
+    sa.verticalScrollBar().setValue(f.int_stereo.mapTo(sa.widget(), QPoint(0, 0)).y() - 12)
     app.processEvents()
     salva(sa.parentWidget(), "stereo.png")
+    # restauro vinile acceso, con il conteggio dei clic sull'estratto
+    f.int_restauro.setChecked(True)
+    f.int_restauro.cambiato.emit(True)
+    f.cursore_crepitio.setValue(30)
+    f.chk_antirumble.setChecked(True)
+    sa.verticalScrollBar().setValue(0)
+    QTimer.singleShot(9000, passo4b)
+
+
+def passo4b():
+    sa = f.findChildren(QScrollArea)[0]
+    sa.verticalScrollBar().setValue(0)
+    app.processEvents()
+    salva(sa.parentWidget(), "restauro.png")
+    for b in f.gruppo_ab.buttons():
+        if b.property("chiave") == "C":
+            b.setChecked(True)
+    f.lettore.scegli("C")
+    salva(f, "elabora_restauro.png")
+    f.int_restauro.setChecked(False)
+    f.int_restauro.cambiato.emit(False)
     f.schede.setCurrentIndex(2)
     QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: serie)
     f.scegli_cartella_serie()

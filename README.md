@@ -85,6 +85,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.3.2 - nella Serie la percentuale e la fase del file in corso
 - 1.4 - anti-rumble: toglie il rombo del giradischi sotto 22 Hz
 - 1.4.1 - decrackle: toglie il crepitio fitto del vinile (cursore, spento di default); EQ separato sui lati (precisione «EQ lati» nell'ampiezza stereo)
+- 1.4.2 - guida PDF aggiornata: restauro vinile, EQ lati, ascolto C, barre di avanzamento
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 
