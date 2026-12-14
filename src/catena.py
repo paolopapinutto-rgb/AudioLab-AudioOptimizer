@@ -8,6 +8,7 @@ import numpy as np
 import analisi
 import declick
 import decrackle
+import dehiss
 import rumble
 import calore
 import eq_match
@@ -18,6 +19,7 @@ PREDEFINITE = {
     "restauro_attivo": False,      # restauro vinile (declick)
     "declick_sensibilita": "media",  # bassa / media / alta
     "decrackle_quantita": 0.0,     # crepitio: 0 = spento
+    "dehiss_quantita": 0.0,        # fruscio di fondo: 0 = spento
     "antirumble": False,           # passa-alto a 22 Hz contro il rombo del giradischi
     "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
@@ -186,16 +188,29 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
         av("restauro", 0)
         rombo = imp.get("antirumble", False)
         crepitio = float(imp.get("decrackle_quantita", 0.0))
-        q = 0.9 if rombo else 1.0          # quota di declick + decrackle nella fase
-        qc = q * 0.7 if crepitio > 0 else q  # quota del solo declick
+        fruscio = float(imp.get("dehiss_quantita", 0.0))
+        # passi attivi del restauro, con il loro peso nella barra di avanzamento
+        passi = [("declick", 5.5)] + ([("decrackle", 2.0)] if crepitio > 0 else []) + \
+                ([("dehiss", 1.5)] if fruscio > 0 else []) + ([("rumble", 0.5)] if rombo else [])
+        tot = sum(p for _, p in passi)
+        quota, t = {}, 0.0
+        for nome, p in passi:
+            quota[nome] = (t / tot, p / tot)
+            t += p
+
+        def av_passo(nome):
+            a, b = quota[nome]
+            return lambda f: av("restauro", a + b * f)
+
         audio, info["clic"] = declick.applica(prima, sr, imp.get("declick_sensibilita", "media"),
-                                              lambda f: av("restauro", qc * f))
+                                              av_passo("declick"))
         if crepitio > 0:
-            audio, _ = decrackle.applica(audio, sr, crepitio,
-                                         lambda f: av("restauro", qc + (q - qc) * f))
+            audio, _ = decrackle.applica(audio, sr, crepitio, av_passo("decrackle"))
+        if fruscio > 0:
+            audio = dehiss.applica(audio, sr, fruscio, av_passo("dehiss"))
         if rombo:
             audio = rumble.applica(audio, sr)
-            av("restauro", 1)
+        av("restauro", 1)
         info["restauro"] = True
         if tieni_rumore:  # per l'ascolto "Rumore tolto"
             info["rumore"] = prima - audio

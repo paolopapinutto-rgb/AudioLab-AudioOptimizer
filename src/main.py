@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
     QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox,
-    QProgressBar, QPushButton, QScrollArea, QSlider, QTableWidget, QTableWidgetItem,
+    QInputDialog, QProgressBar, QPushButton, QScrollArea, QSlider, QTableWidget, QTableWidgetItem,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -25,6 +25,7 @@ import calore  # noqa: E402
 import catena  # noqa: E402
 import controlli  # noqa: E402
 import declick  # noqa: E402
+import preset  # noqa: E402
 import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
@@ -36,7 +37,7 @@ from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurv
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.4.2"
+VERSIONE = "1.5"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -176,11 +177,11 @@ def _segmenti(genitore, voci, scelta):
     return gruppo, riga
 
 
-TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina e, se vuoi, il crepitio e il rombo del giradischi. "
+TESTO_RESTAURO_SPENTO = ("Toglie i clic della puntina e, se vuoi, crepitio, fruscio e rombo del giradischi. "
                          "Lavora per primo, prima dell'EQ.")
 
 
-def _testo_crepitio(v):
+def _testo_crepitio(v):  # anche per il fruscio
     return "Spento" if v <= 0 else "%d%%" % v
 
 
@@ -400,6 +401,25 @@ class Finestra(QMainWindow):
         imp = QVBoxLayout()
         imp.setSpacing(8)
 
+        # Preset
+        imp.addWidget(_label("PRESET", "etichetta"))
+        self.combo_preset = QComboBox()
+        self.combo_preset.setToolTip("Richiama le regolazioni salvate con un nome")
+        self.btn_salva_preset = QPushButton("Salva…")
+        self.btn_salva_preset.setObjectName("piccolo")
+        self.btn_salva_preset.setToolTip("Salva tutte le regolazioni attuali con un nome")
+        self.btn_elimina_preset = QPushButton("✕")
+        self.btn_elimina_preset.setObjectName("piccolo")
+        self.btn_elimina_preset.setToolTip("Elimina il preset scelto")
+        rp = QHBoxLayout()
+        rp.addWidget(self.combo_preset, 1)
+        rp.addWidget(self.btn_salva_preset)
+        rp.addWidget(self.btn_elimina_preset)
+        imp.addLayout(rp)
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
+
         # Restauro vinile
         riga, self.int_restauro = _titolo_con_interruttore(
             "Restauro vinile", catena.PREDEFINITE["restauro_attivo"],
@@ -426,6 +446,19 @@ class Finestra(QMainWindow):
         rcr.addWidget(self.cursore_crepitio, 1)
         rcr.addWidget(self.lbl_crepitio)
         imp.addLayout(rcr)
+        imp.addWidget(_label("DE-HISS · FRUSCIO", "etichetta"))
+        self.cursore_fruscio = QSlider(Qt.Horizontal)
+        self.cursore_fruscio.setRange(0, 100)
+        self.cursore_fruscio.setValue(int(catena.PREDEFINITE["dehiss_quantita"] * 100))
+        self.cursore_fruscio.setToolTip("Riduce il fruscio di fondo costante di dischi e cassette, "
+                                        "soprattutto negli alti e nei passaggi quieti. A zero è spento")
+        self.lbl_fruscio = _label(_testo_crepitio(self.cursore_fruscio.value()), "percentuale")
+        self.lbl_fruscio.setMinimumWidth(76)
+        self.lbl_fruscio.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        rfr = QHBoxLayout()
+        rfr.addWidget(self.cursore_fruscio, 1)
+        rfr.addWidget(self.lbl_fruscio)
+        imp.addLayout(rfr)
         self.chk_antirumble = QCheckBox("Togli il rombo (sotto 22 Hz)")
         self.chk_antirumble.setToolTip("Anti-rumble: toglie il rombo del motore del giradischi e il "
                                        "«pompaggio» dei dischi ondulati, senza toccare i bassi della musica")
@@ -628,7 +661,7 @@ class Finestra(QMainWindow):
             ("A", "A  Originale", "Il file com'è adesso"),
             ("B", "B  Risultato", "Il file con le impostazioni attuali"),
             ("C", "C  Rumore tolto", "Solo quello che il restauro vinile ha tolto: "
-                                     "devono sentirsi clic e crepitio, non musica"),
+                                     "devono sentirsi clic, crepitio e fruscio, non musica"),
         ], "B")
         self.lbl_tempo = _label("0:00 / 0:30", "tempo")
         self.chk_stesso_volume = QCheckBox("Stesso volume")
@@ -694,6 +727,12 @@ class Finestra(QMainWindow):
         self.chk_antirumble.toggled.connect(lambda _c: self._aggiorna_restauro())
         self.cursore_crepitio.valueChanged.connect(
             lambda v: (self.lbl_crepitio.setText(_testo_crepitio(v)), self._programma_b()))
+        self.combo_preset.activated.connect(self._scegli_preset)
+        self.btn_salva_preset.clicked.connect(self.salva_preset)
+        self.btn_elimina_preset.clicked.connect(self.elimina_preset)
+        self._carica_elenco_preset()
+        self.cursore_fruscio.valueChanged.connect(
+            lambda v: (self.lbl_fruscio.setText(_testo_crepitio(v)), self._programma_b()))
         self.cursore_stereo.valueChanged.connect(self._stereo_mosso)
         self.cursore_calore.valueChanged.connect(
             lambda v: (self.lbl_calore.setText("%d%%" % v), self._programma_b()))
@@ -795,6 +834,67 @@ class Finestra(QMainWindow):
         d["formato_serie"] = self.combo_formato_serie.currentData()
         return d
 
+    # ------------------------------------------------------------------
+    # preset
+    def _carica_elenco_preset(self, scelto=None):
+        self.combo_preset.blockSignals(True)
+        self.combo_preset.clear()
+        self.combo_preset.addItem("Scegli un preset…", None)
+        try:
+            nomi = preset.elenco()
+        except OSError:
+            nomi = []
+        for n in nomi:
+            self.combo_preset.addItem(n, n)
+        i = self.combo_preset.findData(scelto) if scelto else 0
+        self.combo_preset.setCurrentIndex(max(0, i))
+        self.combo_preset.blockSignals(False)
+        self.btn_elimina_preset.setEnabled(self.combo_preset.currentData() is not None)
+
+    def _scegli_preset(self, _i):
+        nome = self.combo_preset.currentData()
+        self.btn_elimina_preset.setEnabled(nome is not None)
+        if nome is None:
+            return
+        d = preset.apri(nome)
+        if d is None:
+            QMessageBox.warning(self, NOME_APP, "Il preset «%s» non si può leggere." % nome)
+            self._carica_elenco_preset()
+            return
+        self._applica_regolazioni(d)
+        self.lbl_stato.setText("Preset «%s» applicato." % nome)
+
+    def salva_preset(self):
+        attuale = self.combo_preset.currentData() or ""
+        nome, ok = QInputDialog.getText(self, "Salva preset", "Nome del preset:", text=attuale)
+        if not ok:
+            return
+        n = preset.nome_valido(nome)
+        if not n:
+            QMessageBox.warning(self, NOME_APP, "Scrivi un nome per il preset.")
+            return
+        if preset.esiste(n) and QMessageBox.question(
+                self, NOME_APP, "Il preset «%s» esiste già. Sostituirlo con le regolazioni attuali?" % n
+        ) != QMessageBox.Yes:
+            return
+        try:
+            n = preset.salva(n, self._regolazioni_correnti())
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, NOME_APP, "Il preset non è stato salvato:\n%s" % e)
+            return
+        self._carica_elenco_preset(n)
+        self.lbl_stato.setText("Preset «%s» salvato." % n)
+
+    def elimina_preset(self):
+        nome = self.combo_preset.currentData()
+        if nome is None:
+            return
+        if QMessageBox.question(self, NOME_APP, "Eliminare il preset «%s»?" % nome) != QMessageBox.Yes:
+            return
+        preset.elimina(nome)
+        self._carica_elenco_preset()
+        self.lbl_stato.setText("Preset «%s» eliminato." % nome)
+
     def _applica_regolazioni(self, d):
         imp = catena.impostazioni(**{k: v for k, v in d.items() if k in catena.PREDEFINITE})
 
@@ -808,6 +908,7 @@ class Finestra(QMainWindow):
         self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
         self.chk_antirumble.setChecked(bool(imp["antirumble"]))
         self.cursore_crepitio.setValue(int(round(float(imp["decrackle_quantita"]) * 100)))
+        self.cursore_fruscio.setValue(int(round(float(imp["dehiss_quantita"]) * 100)))
         self.int_limiter.setChecked(bool(imp["limiter"]))
         self.cursore.setValue(int(round(float(imp["eq_quantita"]) * 100)))
         self.cursore_stereo.setValue(int(round(float(imp["stereo_quantita"]) * 100)))
@@ -1277,6 +1378,7 @@ class Finestra(QMainWindow):
             declick_sensibilita=_scelta(self.gruppo_declick, "media"),
             antirumble=self.chk_antirumble.isChecked(),
             decrackle_quantita=self.cursore_crepitio.value() / 100.0,
+            dehiss_quantita=self.cursore_fruscio.value() / 100.0,
             eq_attivo=self.int_eq.isChecked(),
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
@@ -1398,7 +1500,8 @@ class Finestra(QMainWindow):
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
         for b in list(self.gruppo_declick.buttons()) + [self.chk_antirumble, self.cursore_crepitio,
-                                                        self.lbl_crepitio]:
+                                                        self.lbl_crepitio, self.cursore_fruscio,
+                                                        self.lbl_fruscio]:
             b.setEnabled(self.int_restauro.isChecked())
         self._aggiorna_volume()
 
@@ -1452,7 +1555,7 @@ class Finestra(QMainWindow):
             self.lbl_clic.setText(TESTO_RESTAURO_SPENTO)
         else:
             self.lbl_clic.setText("Ascolta «C  Rumore tolto» per controllare: devono sentirsi "
-                                  "solo clic e crepitio, non musica.")
+                                  "solo clic, crepitio e fruscio, non musica.")
         self._abilita_ascolto()
         self._programma_b()
 
@@ -1461,7 +1564,8 @@ class Finestra(QMainWindow):
             return
         if info and "clic" in info:
             self.lbl_clic.setText("Estratto di 30 s: %s riparati. Ascolta «C  Rumore tolto»: "
-                                  "devono sentirsi solo clic e crepitio, non musica." % _clic(info["clic"]))
+                                  "devono sentirsi solo clic, crepitio e fruscio, non musica."
+                                  % _clic(info["clic"]))
 
     def _estratto_mosso(self, v):
         self.lbl_estratto.setText(_durata(v)[:-2])
