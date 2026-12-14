@@ -134,7 +134,7 @@ def contenuto():
     s.append(P("AudioLab · Guida all'uso · versione %s" % VERSIONE, "sotto"))
     s.append(Spacer(1, 14 * mm))
     s.append(P("Il suono del tuo brano preferito, sui file che suonano piatti: restauro dei vinili, "
-               "equalizzazione, ampiezza stereo, calore e volume, con un limiter trasparente. "
+               "equalizzazione, ampiezza stereo, calore, ambienza e volume, con un limiter trasparente. "
                "Tutto sul tuo computer, senza internet.", "sotto"))
     s.append(PageBreak())
 
@@ -152,8 +152,8 @@ def contenuto():
     s.append(P("Scegli un brano che suona come vuoi tu: il <b>riferimento</b>. AudioOptimizer lo analizza "
                "e salva le sue caratteristiche in un <b>profilo</b>. Poi apri un file che suona piatto e il "
                "programma lo avvicina al riferimento:"))
-    s += punti("<b>Restauro vinile</b> (facoltativo): toglie i clic della puntina, il crepitio e il rombo "
-               "del giradischi dalle registrazioni da disco.",
+    s += punti("<b>Restauro vinile</b> (facoltativo): toglie i clic della puntina, il crepitio, il fruscio "
+               "e il rombo del giradischi dalle registrazioni da disco.",
                "<b>Equalizzazione</b>: la curva di frequenza (bassi, medi, alti) si avvicina a quella del "
                "riferimento.",
                "<b>Ampiezza stereo</b>: i lati si allargano o si stringono come nel riferimento, banda per banda; "
@@ -241,9 +241,17 @@ def contenuto():
     s += punti("<b>Curva di frequenza</b>: riferimento (azzurro), originale (grigio tratteggiato) e "
                "risultato (arancione).",
                "<b>Correzione EQ applicata</b>: verde dove il programma alza, rosso dove abbassa.")
-    s.append(P("Ogni sezione delle regolazioni ha un <b>interruttore</b>: spento, quella parte non viene "
-               "applicata e i suoi cursori tengono il valore. Le sezioni lavorano nell'ordine in cui le vedi: "
-               "restauro, equalizzazione, ampiezza stereo, calore, volume."))
+    s.append(P("Le regolazioni sono divise in <b>schede</b>: Vinile, EQ, Stereo, Calore, Ambienza e "
+               "Volume. Ognuna ha un <b>interruttore</b>: spento, quella parte non viene applicata e i suoi "
+               "cursori tengono il valore. Le sezioni lavorano nell'ordine delle schede, da sinistra a "
+               "destra."))
+    s.append(P("Preset", "h2"))
+    s += punti("In cima alle regolazioni, sempre visibile. <b>Salva…</b> chiede un nome (per esempio "
+               "«Vinile anni 70» o «Club») e salva tutte le regolazioni, formato d'uscita compreso.",
+               "Scegli un nome dal menu e le regolazioni si impostano subito, anche per la scheda Serie.",
+               "Il pulsante con la crocetta (<b>×</b>) elimina il preset scelto (chiede conferma). "
+               "Ogni preset è un piccolo file nella "
+               "cartella dei dati del programma: si può copiare su un altro computer.")
     s.append(PageBreak())
     s.append(P("Restauro vinile", "h2"))
     riga = Table([[immagine("restauro.png", 72 * mm, semplice=True),
@@ -256,6 +264,9 @@ def contenuto():
                            "<b>Decrackle</b>: il cursore toglie il crepitio fitto e leggero che resta sotto i "
                            "clic. A zero è spento. Si sente soprattutto nei passaggi quieti e tra un brano e "
                            "l'altro; sotto la musica forte resta in parte, perché lì è coperto.",
+                           "<b>De-hiss</b>: il cursore riduce il fruscio di fondo costante (dischi, cassette), "
+                           "soprattutto sopra i 2 kHz e nei passaggi quieti. A zero è spento; il programma "
+                           "misura da solo il fruscio del brano.",
                            "<b>Togli il rombo</b>: un filtro sotto i 22 Hz contro il rumore del motore e il "
                            "«pompaggio» dei dischi ondulati. I bassi della musica non cambiano.",
                            "Gli attacchi veri (batteria, piatti) vengono riconosciuti e lasciati stare.",
@@ -265,8 +276,8 @@ def contenuto():
     riga.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     s.append(riga)
     s.append(nota("<b>Per controllare</b>: nell'ascolto scegli <b>C Rumore tolto</b>. Senti solo quello che il "
-                  "restauro ha tolto: devono essere clic e crepitio, non musica. Se senti pezzi di batteria o "
-                  "di piatti, abbassa la sensibilità o il decrackle."))
+                  "restauro ha tolto: devono essere clic, crepitio e fruscio, non musica. Se senti pezzi di "
+                  "batteria o di piatti, abbassa la sensibilità, il decrackle o il de-hiss."))
     s.append(P("Equalizzazione", "h2"))
     s += punti("<b>Quanto applicare</b>: da 0 a 100%. Si parte dal 70%.",
                "<b>Dettaglio</b>: <i>Morbido</i> (correzione ampia, 1 ottava), <i>Medio</i>, <i>Preciso</i> "
@@ -294,6 +305,20 @@ def contenuto():
     s += punti("<b>Quantità</b>: dal 10 al 30% di solito basta. Si parte dal 20% quando lo accendi.",
                "<b>Carattere</b>: <i>Nastro</i> (armoniche dispari, alti più morbidi) o <i>Valvola</i> "
                "(armoniche pari, suono più pieno).")
+    s.append(P("Ambienza", "h2"))
+    riga = Table([[immagine("ambienza.png", 72 * mm, semplice=True),
+                   [P("Un riverbero leggero per i file troppo secchi, che accanto al riferimento suonano "
+                      "«chiusi in una scatola». L'interruttore è <b>spento</b> di default."),
+                    *punti("<b>Quantità</b>: dal 15 al 35% di solito basta. Si parte dal 25%.",
+                           "<b>Ambiente</b>: <i>Stanza</i> (coda corta, circa mezzo secondo), <i>Sala</i> "
+                           "(coda lunga e morbida) o <i>Piatto</i> (denso e brillante, da studio).",
+                           "Sotto i 250 Hz non c'è coda: bassi e cassa restano puliti. Sui lati il riverbero è "
+                           "il doppio che al centro, così la voce resta definita.",
+                           "Lavora prima del volume: il limiter tiene conto anche della coda.")]]],
+                 colWidths=[76 * mm, LARGH - 76 * mm])
+    riga.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    s.append(riga)
+    s.append(PageBreak())
     s.append(P("Volume e limiter", "h2"))
     riga = Table([[immagine("volume.png", 72 * mm, semplice=True),
                    [*punti("<b>Volume d'uscita</b>: <i>Riferimento</i> (stesso LUFS), <i>Scelto</i> (scrivi tu "
@@ -389,6 +414,10 @@ def contenuto():
     s += punti("Accendi <b>Restauro vinile</b> con Declick <i>Media</i> e ascolta <b>C Rumore tolto</b>.",
                "Se restano clic in B passa ad <i>Alta</i>; se in C senti musica scendi a <i>Bassa</i>.",
                "Decrackle dal 20 al 40% per i dischi con crepitio; lascialo a zero sui dischi puliti.",
+               "De-hiss dal 20 al 40% se si sente il fruscio nei passaggi quieti; più su il suono può "
+               "perdere un po' di aria.",
+               "Salva le regolazioni che funzionano come <b>preset</b> (per esempio «Vinile»), così le "
+               "ritrovi con un clic.",
                "<b>Togli il rombo</b> quasi sempre: non toglie niente di musicale e lascia più margine al "
                "limiter.",
                "Per il club, con i vinili accendi anche <b>Bassi in mono</b>.")

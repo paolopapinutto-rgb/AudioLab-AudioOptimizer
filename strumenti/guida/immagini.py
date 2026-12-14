@@ -15,7 +15,7 @@ SRC = os.path.join(QUI, "..", "..", "src")
 sys.path.insert(0, SRC)
 
 from PySide6.QtCore import QSettings, QStandardPaths, QTimer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QFileDialog, QScrollArea, QTabWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QTabWidget  # noqa: E402
 
 QStandardPaths.setTestModeEnabled(True)
 QSettings.setDefaultFormat(QSettings.IniFormat)
@@ -112,28 +112,37 @@ def passo3():
 
 def passo4():
     salva(f, "elabora.png")
-    sa = f.findChildren(QScrollArea)[0]
-    sa.verticalScrollBar().setValue(sa.verticalScrollBar().maximum())
+    pannello = f.schede_reg.parentWidget()
+    f.schede_reg.setCurrentIndex(5)
     app.processEvents()
-    salva(sa.parentWidget(), "volume.png")
-    from PySide6.QtCore import QPoint
-    sa.verticalScrollBar().setValue(f.int_stereo.mapTo(sa.widget(), QPoint(0, 0)).y() - 12)
+    salva(pannello, "volume.png")
+    f.schede_reg.setCurrentIndex(2)
     app.processEvents()
-    salva(sa.parentWidget(), "stereo.png")
+    salva(pannello, "stereo.png")
+    # ambienza accesa
+    f.int_ambienza.setChecked(True)
+    f.int_ambienza.cambiato.emit(True)
+    f.cursore_ambienza.setValue(25)
+    f.schede_reg.setCurrentIndex(4)
+    app.processEvents()
+    salva(pannello, "ambienza.png")
+    f.int_ambienza.setChecked(False)
+    f.int_ambienza.cambiato.emit(False)
     # restauro vinile acceso, con il conteggio dei clic sull'estratto
     f.int_restauro.setChecked(True)
     f.int_restauro.cambiato.emit(True)
     f.cursore_crepitio.setValue(30)
+    f.cursore_fruscio.setValue(25)
     f.chk_antirumble.setChecked(True)
-    sa.verticalScrollBar().setValue(0)
+    f.schede_reg.setCurrentIndex(0)
     QTimer.singleShot(9000, passo4b)
 
 
 def passo4b():
-    sa = f.findChildren(QScrollArea)[0]
-    sa.verticalScrollBar().setValue(0)
+    pannello = f.schede_reg.parentWidget()
+    f.schede_reg.setCurrentIndex(0)
     app.processEvents()
-    salva(sa.parentWidget(), "restauro.png")
+    salva(pannello, "restauro.png")
     for b in f.gruppo_ab.buttons():
         if b.property("chiave") == "C":
             b.setChecked(True)
