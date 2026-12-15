@@ -39,7 +39,7 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.7"
+VERSIONE = "1.7.1"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -832,6 +832,11 @@ class Finestra(QMainWindow):
                         "<a href='%s'>%s</a>" % (nuova, info["base_minima"], base,
                                                  aggiorna.URL_PAGINA, aggiorna.URL_PAGINA))
             box.exec()
+            return
+        problema = aggiorna.problema_cartella(cartella)
+        if problema:   # prima di scaricare: inutile scaricare se non si può installare
+            QMessageBox.warning(self, NOME_APP, "È disponibile la versione %s, ma non si può installare "
+                                "qui.\n\n%s" % (nuova, problema))
             return
         r = QMessageBox.question(self, NOME_APP, "È disponibile la versione %s (tu hai la %s).\n\n"
                                  "Scaricarla e installarla adesso? Sono pochi KB." % (nuova, VERSIONE))

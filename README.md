@@ -94,6 +94,7 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.6.1 - guida PDF aggiornata: schede, preset, de-hiss, Ambienza
 - 1.6.2 - alla chiusura e al riavvio dopo un aggiornamento chiede se salvare il brano; il riavvio ricorda le regolazioni
 - 1.7 - scheda Dividi: divide la registrazione di una facciata in brani (pause trovate da sole, tagli da spostare, titoli e tag, regolazioni sul lato intero); guida con il capitolo Dividi
+- 1.7.1 - Mac: messaggio chiaro quando macOS avvia l'app da una copia in sola lettura (App Translocation), controllato prima di scaricare; l'avviso «già distorto» non scatta più per i pochi «piani» di un limiter
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 

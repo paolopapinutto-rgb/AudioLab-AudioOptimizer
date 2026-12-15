@@ -61,3 +61,14 @@ def test_senza_cartella_app_e_zip_cattivo(tmp_path):
         zz.writestr("app/leggimi.txt", "x")
     with pytest.raises(aggiorna.ErroreAggiornamento):
         aggiorna.installa_zip(str(vuoto), str(prog))
+
+
+def test_problema_cartella(tmp_path):
+    assert aggiorna.problema_cartella(str(tmp_path)) is None
+    assert "non trovata" in aggiorna.problema_cartella(str(tmp_path / "manca"))
+    tras = tmp_path / "private" / "var" / "AppTranslocation" / "ABC" / "d"
+    tras.mkdir(parents=True)
+    testo = aggiorna.problema_cartella(str(tras))
+    assert "App Translocation" in testo and "xattr -dr com.apple.quarantine" in testo
+    assert aggiorna.traslocata("/private/var/folders/x/T/AppTranslocation/5003/d")
+    assert not aggiorna.traslocata("/Applications/AudioOptimizer")

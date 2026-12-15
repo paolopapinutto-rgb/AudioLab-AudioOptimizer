@@ -7,14 +7,17 @@ import eq_match
 
 LUFS_FORTE = -9.0       # file già molto forte...
 PLR_BASSO = 8.0         # ...e con poca dinamica (true peak - LUFS, in dB): già schiacciato
-TOSATI_MINIMO = 10      # tratti fermi al massimo oltre i quali si avvisa
+TOSATI_MINIMO = 10      # tratti fermi al massimo oltre i quali si avvisa...
+TOSATI_AL_MINUTO = 30   # ...purché siano frequenti: qualche "piano" sparso è il segno di un
+                        # limiter (anche quello di AudioOptimizer a -1 dBTP), non di un file rovinato
 
 
 def avvisi(profilo_file, profilo_rif=None):
     """Lista di (codice, testo) da mostrare all'utente."""
     out = []
     t = profilo_file.get("tratti_tosati") or 0
-    if t >= TOSATI_MINIMO:
+    minuti = max(float(profilo_file.get("durata") or 60.0), 1.0) / 60.0
+    if t >= TOSATI_MINIMO and t / minuti >= TOSATI_AL_MINUTO:
         out.append(("tosato", "Già distorto: %d punti tosati (clipping), l'elaborazione "
                               "non può ripararli." % t))
     lufs, tp = profilo_file.get("lufs"), profilo_file.get("true_peak_db")

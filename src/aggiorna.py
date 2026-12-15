@@ -40,6 +40,36 @@ def cartella_programma():
     return os.path.dirname(exe)
 
 
+def traslocata(cartella):
+    """True se macOS fa girare l'app da una copia temporanea in sola lettura (App Translocation)."""
+    return bool(cartella) and "/AppTranslocation/" in cartella
+
+
+TESTO_TRASLOCATA = (
+    "macOS sta facendo partire AudioOptimizer da una copia temporanea in sola lettura "
+    "(«App Translocation»): succede alle app scaricate da internet aperte direttamente "
+    "dalla cartella in cui sono state estratte. Per questo l'aggiornamento non si può installare.\n\n"
+    "Per sistemarlo, una volta sola:\n"
+    "1. Chiudi AudioOptimizer.\n"
+    "2. Con il Finder sposta la cartella AudioOptimizer dove vuoi tenerla (Applicazioni o Documenti).\n"
+    "3. Nel Terminale scrivi  xattr -dr com.apple.quarantine  (con uno spazio alla fine), trascina "
+    "dentro la cartella AudioOptimizer e premi Invio.\n"
+    "4. Riapri AudioOptimizer.app da lì e premi di nuovo Aggiorna.")
+
+
+def problema_cartella(cartella):
+    """Testo che spiega perché nella cartella del programma non si può installare, o None se si può."""
+    if not cartella or not os.path.isdir(cartella):
+        return "Cartella del programma non trovata."
+    if traslocata(cartella):
+        return TESTO_TRASLOCATA
+    if not os.access(cartella, os.W_OK):
+        return ("Non ho il permesso di scrivere nella cartella del programma:\n%s\n\n"
+                "Sposta la cartella AudioOptimizer in una cartella tua (per esempio Documenti) "
+                "e riprova." % cartella)
+    return None
+
+
 def _contesto_ssl():
     import ssl
     try:
@@ -91,11 +121,9 @@ def _versione_nello_zip(z):
 
 def installa_zip(percorso_zip, cartella):
     """Estrae lo zip (che contiene la cartella app/) dentro `cartella`. Restituisce la versione."""
-    if not cartella or not os.path.isdir(cartella):
-        raise ErroreAggiornamento("Cartella del programma non trovata.")
-    if not os.access(cartella, os.W_OK):
-        raise ErroreAggiornamento("Non ho il permesso di scrivere nella cartella del programma:\n%s"
-                                  % cartella)
+    problema = problema_cartella(cartella)
+    if problema:
+        raise ErroreAggiornamento(problema)
     with zipfile.ZipFile(percorso_zip) as z:
         versione = _versione_nello_zip(z)
         for nome in z.namelist():

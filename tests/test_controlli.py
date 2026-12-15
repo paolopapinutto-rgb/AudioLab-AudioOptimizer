@@ -49,3 +49,11 @@ def test_uguale_al_riferimento():
     altro = analisi.analizza(_rumore(12, 0.05), SR)
     assert "uguale" not in [c for c, _ in controlli.avvisi(p, altro)]
     assert controlli.testo_breve(controlli.avvisi(p, q)) == "uguale al riferimento"
+
+
+def test_pochi_piani_sparsi_non_sono_clipping():
+    """Un file limitato con qualche "piano" sparso (53 in due minuti) non è "già distorto"."""
+    assert controlli.avvisi({"tratti_tosati": 53, "durata": 127.0}) == []
+    assert [c for c, _ in controlli.avvisi({"tratti_tosati": 900, "durata": 127.0})] == ["tosato"]
+    # profili vecchi senza durata: si conta come un minuto
+    assert [c for c, _ in controlli.avvisi({"tratti_tosati": 40})] == ["tosato"]
