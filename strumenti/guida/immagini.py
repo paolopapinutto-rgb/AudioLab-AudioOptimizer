@@ -157,8 +157,36 @@ def passo4b():
     QTimer.singleShot(30000, passo5)
 
 
+def lato_finto():
+    """Un lato di disco finto: cinque brani separati da pause, con un po' di fruscio."""
+    parti = [np.zeros((SR * 3, 2), np.float32)]
+    for k, (d, liv) in enumerate(((50, 0.5), (35, 0.6), (65, 0.45), (25, 0.55), (45, 0.5))):
+        b = brano(d, 0.3, 0.3, 0.0, liv)
+        b[:SR] *= np.linspace(0, 1, SR)[:, None]
+        b[-SR * 3:] *= (np.linspace(1, 0, SR * 3) ** 2)[:, None]
+        parti += [b, np.zeros((int(SR * (2.2 + 0.4 * k)), 2), np.float32)]
+    parti[-1] = np.zeros((SR * 8, 2), np.float32)
+    x = np.concatenate(parti)
+    x += (rng.standard_normal(x.shape) * 10 ** (-60 / 20)).astype(np.float32)
+    p = os.path.join(tempfile.mkdtemp(), "Lato A.flac")
+    audio_io.scrivi(p, x, SR, "flac16")
+    return p
+
+
 def passo5():
     salva(f, "serie.png")
+    # scheda Dividi
+    f.schede.setCurrentIndex(3)
+    f._lato_aperto(main.Finestra._leggi_e_dividi(lato_finto(), 1.5, 0))
+    for r, t in enumerate(["Apertura", "Notte d'estate", "Strumentale", "Intermezzo", "Finale"]):
+        if r < f.tab_brani.rowCount():
+            f.tab_brani.item(r, 1).setText(t)
+    f.edit_artista.setText("Artista")
+    f.edit_album.setText("Album")
+    f.onda.scelto = 1
+    f.onda.update()
+    f._abilita_dividi()
+    salva(f, "dividi.png")
     d = finestra_info.FinestraInfo(f, main.VERSIONE, "2", f.imp,
                                    os.path.join(SRC, "icona_256.png"))
     d.resize(600, 640)

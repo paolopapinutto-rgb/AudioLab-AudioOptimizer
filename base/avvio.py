@@ -15,8 +15,8 @@ import sys
 BASE_VERSIONE = 2
 LINK_COMPLETO = ("https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/"
                  "releases/tag/sviluppo")
-MODULI_APP = ("main", "audio_io", "analisi", "eq_match", "grafico", "tema", "catena",
-              "loudness", "ascolto", "stereo", "calore", "serie", "aggiorna", "controlli", "declick",
+MODULI_APP = ("main", "audio_io", "analisi", "eq_match", "grafico", "tema", "catena", "loudness",
+              "ascolto", "stereo", "calore", "serie", "aggiorna", "controlli", "declick", "dividi",
               "decrackle", "dehiss", "rumble", "preset", "ambienza", "impostazioni",
               "finestra_info")
 

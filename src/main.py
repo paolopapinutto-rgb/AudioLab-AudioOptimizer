@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, 
 from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame,
-    QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox,
+    QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QSpinBox,
     QInputDialog, QProgressBar, QPushButton, QScrollArea, QSlider, QTableWidget, QTableWidgetItem,
     QTabWidget, QVBoxLayout, QWidget,
 )
@@ -26,6 +26,7 @@ import catena  # noqa: E402
 import controlli  # noqa: E402
 import ambienza  # noqa: E402
 import declick  # noqa: E402
+import dividi  # noqa: E402
 import preset  # noqa: E402
 import loudness  # noqa: E402
 import serie  # noqa: E402
@@ -34,11 +35,11 @@ import eq_match  # noqa: E402
 import finestra_info  # noqa: E402
 import impostazioni  # noqa: E402
 import tema  # noqa: E402
-from grafico import (BarreConfronto, BarreStereo, GraficoCorrezione, GraficoCurve,  # noqa: E402
+from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, GraficoCurve,  # noqa: E402
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.6.2"
+VERSIONE = "1.7"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -102,7 +103,7 @@ class Lavoro(QRunnable):
 def _durata(secondi):
     if secondi is None:
         return "?"
-    m, s = divmod(secondi, 60)
+    m, s = divmod(round(float(secondi), 1), 60)   # arrotonda prima: niente «3:60.0»
     return "%d:%04.1f" % (m, s)
 
 
@@ -282,6 +283,7 @@ class Finestra(QMainWindow):
         self._dopo_salvataggio = None   # "chiudi" / "riavvia" quando si salva uscendo
         self._riavvia = False
         self.schede.addTab(self._scheda_serie(), "Serie")
+        self.schede.addTab(self._scheda_dividi(), "Dividi")
         self.schede.currentChanged.connect(lambda _i: self._aggiorna_serie())
 
         self.lbl_stato = _label("", "stato")
@@ -1114,6 +1116,335 @@ class Finestra(QMainWindow):
         self.btn_ferma_serie.clicked.connect(self._ferma_serie)
         return w
 
+    # ------------------------------------------------------------------
+    # scheda Dividi: una facciata registrata divisa in brani
+    def _scheda_dividi(self):
+        self.lato = None            # (audio, sr, info)
+        self.lettore_lato = ascolto.Lettore()
+        self.timer_lato = QTimer(self)
+        self.timer_lato.setSingleShot(True)
+        self.timer_lato.timeout.connect(self._ferma_ascolto_lato)
+
+        self.btn_apri_lato = QPushButton("Apri facciata…")
+        self.btn_apri_lato.setObjectName("primario")
+        self.lbl_lato = _label("Nessun file", "nomefile", True)
+        self.lbl_lato_info = _label("Un lato intero di disco o cassetta", "etichetta")
+        nomi = QVBoxLayout()
+        nomi.setSpacing(2)
+        nomi.addWidget(self.lbl_lato)
+        nomi.addWidget(self.lbl_lato_info)
+        self.spin_pausa = QDoubleSpinBox()
+        self.spin_pausa.setRange(0.5, 6.0)
+        self.spin_pausa.setSingleStep(0.5)
+        self.spin_pausa.setDecimals(1)
+        self.spin_pausa.setSuffix(" s")
+        self.spin_pausa.setValue(1.5)
+        self.spin_pausa.setToolTip("Quanto deve durare il silenzio tra due brani")
+        self.spin_brani = QSpinBox()
+        self.spin_brani.setRange(0, 40)
+        self.spin_brani.setSpecialValueText("Auto")
+        self.spin_brani.setToolTip("Quanti brani ci sono sul lato, se lo sai (Auto: li conta il programma)")
+        self.btn_trova = QPushButton("Trova le pause")
+        r1 = QHBoxLayout()
+        r1.addWidget(self.btn_apri_lato)
+        r1.addSpacing(8)
+        r1.addLayout(nomi, 1)
+        r1.addWidget(_label("PAUSA MINIMA", "etichetta"))
+        r1.addWidget(self.spin_pausa)
+        r1.addSpacing(8)
+        r1.addWidget(_label("BRANI", "etichetta"))
+        r1.addWidget(self.spin_brani)
+        r1.addSpacing(8)
+        r1.addWidget(self.btn_trova)
+
+        self.onda = FormaOnda()
+        self.onda.setMinimumHeight(120)
+        self.btn_aggiungi_taglio = QPushButton("＋  Aggiungi taglio")
+        self.btn_aggiungi_taglio.setToolTip("Aggiunge un taglio nel punto scelto con un clic "
+                                            "sulla forma d'onda")
+        self.btn_togli_taglio = QPushButton("－  Togli taglio")
+        self.btn_togli_taglio.setToolTip("Toglie il taglio scelto: i due brani diventano uno")
+        self.btn_ascolta_taglio = QPushButton("▶  Ascolta il taglio")
+        self.btn_ascolta_taglio.setCheckable(True)
+        self.btn_ascolta_taglio.setToolTip("3 secondi prima e 3 dopo il taglio scelto (o dal punto scelto)")
+        r2 = QHBoxLayout()
+        r2.addWidget(self.btn_aggiungi_taglio)
+        r2.addWidget(self.btn_togli_taglio)
+        r2.addWidget(self.btn_ascolta_taglio)
+        r2.addSpacing(8)
+        r2.addWidget(_label("Clic: scegli un punto o un taglio. Trascina i tagli (arancio) e i bordi "
+                            "(verdi) per spostarli.", "etichetta", True), 1)
+        alto_l = QVBoxLayout()
+        alto_l.setSpacing(10)
+        alto_l.addLayout(r1)
+        alto_l.addWidget(self.onda, 1)
+        alto_l.addLayout(r2)
+        alto = _scheda(alto_l)
+
+        self.tab_brani = QTableWidget(0, 4)
+        self.tab_brani.setHorizontalHeaderLabels(["N°", "Titolo", "Inizio", "Durata"])
+        self.tab_brani.verticalHeader().setVisible(False)
+        self.tab_brani.setShowGrid(False)
+        self.tab_brani.setSelectionBehavior(QTableWidget.SelectRows)
+        self.tab_brani.setSelectionMode(QTableWidget.SingleSelection)
+        intest = self.tab_brani.horizontalHeader()
+        intest.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        intest.setSectionResizeMode(1, QHeaderView.Stretch)
+        intest.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        intest.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        lista = QVBoxLayout()
+        lista.addWidget(_label("Brani (doppio clic sul titolo per scriverlo)", "sezione"))
+        lista.addWidget(self.tab_brani, 1)
+        centro = _scheda(lista)
+
+        self.edit_artista = QLineEdit()
+        self.edit_artista.setPlaceholderText("Artista (tag)")
+        self.edit_album = QLineEdit()
+        self.edit_album.setPlaceholderText("Album (tag)")
+        self.combo_formato_lato = QComboBox()
+        self.combo_formato_lato.setToolTip("Formato dei brani salvati")
+        for i in range(self.combo_formato.count()):
+            self.combo_formato_lato.addItem(self.combo_formato.itemText(i), self.combo_formato.itemData(i))
+        k = self.combo_formato_lato.findData("flac24")
+        self.combo_formato_lato.setCurrentIndex(max(0, k))
+        self.chk_applica_lato = QCheckBox("Applica le regolazioni")
+        self.chk_applica_lato.setChecked(True)
+        self.chk_applica_lato.setToolTip("Restauro, EQ, stereo, calore, ambienza e volume, sul lato intero "
+                                         "prima di dividerlo (il volume resta uguale per tutti i brani)")
+        self.barra_lato = QProgressBar()
+        self.barra_lato.setRange(0, 100)
+        self.barra_lato.setTextVisible(True)
+        self.barra_lato.setFormat("")
+        self.btn_salva_brani = QPushButton("Salva i brani…")
+        self.btn_salva_brani.setObjectName("primario")
+        destra = QVBoxLayout()
+        destra.setSpacing(8)
+        destra.addWidget(self.edit_artista)
+        destra.addWidget(self.edit_album)
+        destra.addWidget(self.combo_formato_lato)
+        destra.addWidget(self.chk_applica_lato)
+        destra.addStretch(1)
+        destra.addWidget(self.barra_lato)
+        destra.addWidget(self.btn_salva_brani)
+        lato_destro = _scheda(destra)
+        lato_destro.setFixedWidth(300)
+
+        basso = QHBoxLayout()
+        basso.setSpacing(12)
+        basso.addWidget(centro, 1)
+        basso.addWidget(lato_destro)
+        lay = QVBoxLayout()
+        lay.setContentsMargins(0, 10, 0, 0)
+        lay.setSpacing(12)
+        lay.addWidget(alto, 3)
+        lay.addLayout(basso, 2)
+        self.tab_brani.setMinimumHeight(90)
+        w = QWidget()
+        w.setLayout(lay)
+
+        self.btn_apri_lato.clicked.connect(self.apri_lato)
+        self.btn_trova.clicked.connect(self.trova_pause)
+        self.btn_aggiungi_taglio.clicked.connect(self.aggiungi_taglio)
+        self.btn_togli_taglio.clicked.connect(self.togli_taglio)
+        self.btn_ascolta_taglio.toggled.connect(self._ascolta_taglio)
+        self.btn_salva_brani.clicked.connect(self.salva_brani)
+        self.onda.cambiato.connect(self._aggiorna_brani)
+        self.onda.selezione.connect(lambda _i: self._abilita_dividi())
+        self.onda.cursore_mosso.connect(lambda _c: self._abilita_dividi())
+        self._abilita_dividi()
+        return w
+
+    def _abilita_dividi(self):
+        c = self.lato is not None
+        libero = self.lavoro is None
+        self.btn_trova.setEnabled(c and libero)
+        self.btn_aggiungi_taglio.setEnabled(c and self.onda.cursore is not None)
+        self.btn_togli_taglio.setEnabled(c and self.onda.scelto >= 0)
+        self.btn_ascolta_taglio.setEnabled(c and (self.onda.scelto >= 0 or self.onda.cursore is not None))
+        self.btn_salva_brani.setEnabled(c and libero)
+
+    def apri_lato(self):
+        cartella = self.imp.cartella("apri")
+        percorso, _ = QFileDialog.getOpenFileName(self, "Apri la registrazione di una facciata",
+                                                  cartella, self._filtro_audio())
+        if not percorso:
+            return
+        self.imp.ricorda_cartella("apri", percorso)
+        self._occupato("Lettura della facciata…")
+        self._avvia(Lavoro(self._leggi_e_dividi, percorso, self.spin_pausa.value(), self.spin_brani.value()),
+                    self._lato_aperto)
+
+    @staticmethod
+    def _leggi_e_dividi(percorso, pausa, brani):
+        audio, sr, info = audio_io.leggi(percorso)
+        return audio, sr, info, dividi.trova(audio, sr, pausa, brani)
+
+    def _lato_aperto(self, risultato):
+        audio, sr, info, (inizio, fine, tagli) = risultato
+        self._ferma_ascolto_lato()
+        self.lato = (audio, sr, info)
+        self.lbl_lato.setText(os.path.basename(info["percorso"]))
+        self.lbl_lato_info.setText("%s  ·  %d Hz" % (_durata(len(audio) / sr), sr))
+        self.onda.imposta_audio(audio, sr)
+        self.onda.imposta_tagli(inizio, fine, tagli)
+        self.tab_brani.setRowCount(0)
+        self._aggiorna_brani()
+        self._libero("Trovati %d brani: controlla i tagli e scrivi i titoli." % (len(tagli) + 1))
+
+    def trova_pause(self):
+        if self.lato is None:
+            return
+        audio, sr, _ = self.lato
+        inizio, fine, tagli = dividi.trova(audio, sr, self.spin_pausa.value(), self.spin_brani.value())
+        self.onda.imposta_tagli(inizio, fine, tagli)
+        self._aggiorna_brani()
+        self.lbl_stato.setText("Trovati %d brani." % (len(tagli) + 1))
+
+    def aggiungi_taglio(self):
+        c = self.onda.cursore
+        if c is None or not (self.onda.inizio < c < self.onda.fine):
+            return
+        tagli = sorted(self.onda.tagli + [c])
+        titoli = self._titoli()
+        titoli.insert(tagli.index(c) + 1, "")      # il brano nuovo, senza titolo
+        self.onda.imposta_tagli(self.onda.inizio, self.onda.fine, tagli)
+        self.onda.scelto = tagli.index(c)
+        self.onda.cursore = None
+        self.onda.update()
+        self._aggiorna_brani(titoli)
+
+    def togli_taglio(self):
+        i = self.onda.scelto
+        if i < 0:
+            return
+        tagli = list(self.onda.tagli)
+        del tagli[i]
+        # i titoli dei brani dopo quello unito scalano di uno
+        titoli = self._titoli()
+        if i + 1 < len(titoli):
+            del titoli[i + 1]
+        self.onda.imposta_tagli(self.onda.inizio, self.onda.fine, tagli)
+        self._aggiorna_brani(titoli)
+
+    def _titoli(self):
+        out = []
+        for r in range(self.tab_brani.rowCount()):
+            it = self.tab_brani.item(r, 1)
+            out.append(it.text() if it else "")
+        return out
+
+    def _aggiorna_brani(self, titoli=None):
+        if self.lato is None:
+            return
+        _, sr, _ = self.lato
+        titoli = self._titoli() if titoli is None else titoli
+        brani = dividi.tratti(self.onda.inizio, self.onda.fine, self.onda.tagli)
+        self.tab_brani.setRowCount(len(brani))
+        for r, (a, b) in enumerate(brani):
+            celle = ["%d" % (r + 1), titoli[r] if r < len(titoli) else "",
+                     _durata(a / sr), _durata((b - a) / sr)]
+            for k, testo in enumerate(celle):
+                it = QTableWidgetItem(testo)
+                if k != 1:
+                    it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+                if k in (0, 2, 3):
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.tab_brani.setItem(r, k, it)
+        self._abilita_dividi()
+
+    def _ascolta_taglio(self, acceso):
+        if not acceso:
+            self._ferma_ascolto_lato()
+            return
+        audio, sr, _ = self.lato
+        punto = self.onda.tagli[self.onda.scelto] if self.onda.scelto >= 0 else self.onda.cursore
+        a = max(0, punto - 3 * sr)
+        b = min(len(audio), punto + 3 * sr)
+        if self.btn_play.isChecked():
+            self.btn_play.setChecked(False)       # ferma l'ascolto A/B
+        self.lettore_lato.carica(sr, a=audio[a:b], b=audio[a:b])
+        self.lettore_lato.scegli("A")
+        self.lettore_lato.pos = 0
+        try:
+            self.lettore_lato.avvia()
+        except ascolto.ErroreAscolto as e:
+            self.btn_ascolta_taglio.setChecked(False)
+            QMessageBox.critical(self, NOME_APP, str(e))
+            return
+        self.btn_ascolta_taglio.setText("■  Ferma")
+        self.timer_lato.start(int(1000 * (b - a) / sr) + 100)
+
+    def _ferma_ascolto_lato(self):
+        self.lettore_lato.ferma()
+        self.timer_lato.stop()
+        self.btn_ascolta_taglio.blockSignals(True)
+        self.btn_ascolta_taglio.setChecked(False)
+        self.btn_ascolta_taglio.blockSignals(False)
+        self.btn_ascolta_taglio.setText("▶  Ascolta il taglio")
+
+    def salva_brani(self):
+        if self.lato is None:
+            return
+        audio, sr, info = self.lato
+        cartella = QFileDialog.getExistingDirectory(self, "Cartella dove salvare i brani",
+                                                    self.imp.cartella("salva"))
+        if not cartella:
+            return
+        self._ferma_ascolto_lato()
+        brani = dividi.tratti(self.onda.inizio, self.onda.fine, self.onda.tagli)
+        titoli = self._titoli()
+        k = self.combo_formato_lato.currentData()
+        est = audio_io.FORMATI[k][1]
+        file = [os.path.join(cartella, dividi.nome_file(i + 1, titoli[i] if i < len(titoli) else "", est))
+                for i in range(len(brani))]
+        esistenti = [f for f in file if os.path.exists(f)]
+        if esistenti and QMessageBox.question(
+                self, NOME_APP, "%d file con lo stesso nome esistono già nella cartella. Sostituirli?"
+                % len(esistenti)) != QMessageBox.Yes:
+            return
+        tag = {"artist": self.edit_artista.text().strip(), "album": self.edit_album.text().strip()}
+        applica = self.chk_applica_lato.isChecked()
+        imp = dict(self._impostazioni(), uscita_float=(k == "wav32f"))
+        self._occupato("Divisione in brani…")
+        self.barra_lato.setValue(0)
+        lavoro = Lavoro(self._dividi_e_scrivi, audio, sr, brani, file, titoli, tag, k,
+                        self.profilo if applica else None, imp if applica else None)
+        lavoro.args += (lavoro.segnali.progresso.emit,)
+        lavoro.segnali.progresso.connect(self._progresso_lato)
+        lavoro.segnali.errore.connect(lambda _m: self.barra_lato.setFormat(""))
+        self._avvia(lavoro, self._brani_salvati)
+
+    def _progresso_lato(self, fase, percento):
+        self.barra_lato.setValue(percento)
+        self.barra_lato.setFormat("%s  %d%%" % (fase, percento))
+
+    @staticmethod
+    def _dividi_e_scrivi(audio, sr, brani, file, titoli, tag, formato, profilo, imp, richiamo):
+        quota_elab = 0.0
+        if imp is not None:
+            # tutto il lato insieme: restauro su tutto il disco, volume uguale per tutti i brani
+            quota_elab = 0.6
+            richiamo("Analisi del lato…", 0)
+            p_lato = analisi.analizza(audio, sr, "lato")
+            fasi = catena.fasi_attive(imp, profilo, p_lato)
+            av = catena.Avanzamento(fasi, lambda f, pc: richiamo(f + "…", int(pc * quota_elab)))
+            audio, _ = catena.elabora(audio, sr, profilo, p_lato, imp, av)
+        n = len(brani)
+        for i, (a, b) in enumerate(brani):
+            richiamo("Brano %d di %d" % (i + 1, n), int(100 * (quota_elab + (1 - quota_elab) * i / n)))
+            t = dict(tag, title=titoli[i] if i < len(titoli) and titoli[i] else "Brano %d" % (i + 1),
+                     track="%d/%d" % (i + 1, n))
+            audio_io.scrivi(file[i], dividi.taglia(audio, sr, a, b), sr, formato, tag=t)
+        richiamo("Fatto", 100)
+        return file
+
+    def _brani_salvati(self, file):
+        self.barra_lato.setValue(100)
+        self.barra_lato.setFormat("%d brani salvati" % len(file))
+        cartella = os.path.dirname(file[0]) if file else ""
+        self.imp.ricorda_cartella("salva", os.path.join(cartella, "x"))
+        self._libero("%d brani salvati in %s" % (len(file), cartella))
+
     def _riassunto_impostazioni(self):
         imp = self._impostazioni()
         if self.profilo is None:
@@ -1261,7 +1592,7 @@ class Finestra(QMainWindow):
     # lavori in secondo piano
     def _pulsanti(self):
         return [self.btn_analizza, self.btn_salva_profilo, self.btn_apri_profilo,
-                self.btn_apri, self.btn_salva]
+                self.btn_apri, self.btn_salva, self.btn_apri_lato, self.btn_trova, self.btn_salva_brani]
 
     def _occupato(self, testo):
         self.lbl_stato.setText(testo)
@@ -1286,6 +1617,8 @@ class Finestra(QMainWindow):
         self.btn_salva_profilo.setEnabled(self.profilo is not None)
         self.btn_apri.setEnabled(True)
         self.btn_salva.setEnabled(self.audio is not None)
+        self.btn_apri_lato.setEnabled(True)
+        self._abilita_dividi()
         self._aggiorna_avviso()
 
     def _errore(self, messaggio):
@@ -1786,6 +2119,7 @@ class Finestra(QMainWindow):
             from PySide6.QtCore import QProcess
             QProcess.startDetached(sys.executable, [])
         self.lettore.chiudi()
+        self.lettore_lato.chiudi()
         try:
             if self.imp.get("ricorda_regolazioni"):
                 self.imp.salva_regolazioni(self._regolazioni_correnti())

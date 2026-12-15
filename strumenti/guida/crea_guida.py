@@ -142,8 +142,8 @@ def contenuto():
     s.append(P("In questa guida", "h1"))
     for v in ["1. Cosa fa AudioOptimizer", "2. Installazione e aggiornamenti", "3. La finestra",
               "4. Scheda Riferimento", "5. Scheda Elabora", "6. Ascolto A/B e salvataggio",
-              "7. Scheda Serie", "8. Informazioni e Impostazioni", "9. Consigli pratici",
-              "10. Problemi e soluzioni", "11. Licenza e crediti"]:
+              "7. Scheda Serie", "8. Scheda Dividi", "9. Informazioni e Impostazioni",
+              "10. Consigli pratici", "11. Problemi e soluzioni", "12. Licenza e crediti"]:
         s.append(P(v))
     s.append(Spacer(1, 6 * mm))
 
@@ -159,10 +159,11 @@ def contenuto():
                "<b>Ampiezza stereo</b>: i lati si allargano o si stringono come nel riferimento, banda per banda; "
                "il centro non viene toccato.",
                "<b>Calore</b>: una saturazione leggera da nastro o da valvola, a tua scelta.",
+               "<b>Ambienza</b> (facoltativa): un riverbero leggero per i file troppo secchi.",
                "<b>Volume e limiter</b>: il file arriva allo stesso volume (LUFS) del riferimento, o a quello "
                "che scegli tu, senza distorcere.")
-    s.append(P("Puoi ascoltare il prima e il dopo (A/B) prima di salvare, ed elaborare una cartella intera "
-               "con le stesse impostazioni."))
+    s.append(P("Puoi ascoltare il prima e il dopo (A/B) prima di salvare, elaborare una cartella intera "
+               "con le stesse impostazioni e dividere la registrazione di un lato di disco in brani."))
     s.append(nota("<b>Da sapere:</b> il programma migliora il suono di un mix, non lo può rifare. Un file "
                   "registrato male, già distorto o già schiacciato resta tale: AudioOptimizer te lo segnala."))
     s.append(PageBreak())
@@ -207,14 +208,16 @@ def contenuto():
     # --- 3 ---
     s.append(P("3. La finestra", "h1"))
     s.append(P("In alto a destra trovi la <b>versione</b> dell'app e della base, il pulsante <b>Aggiorna</b> e "
-               "il pulsante <b>Informazioni</b> (guida, crediti e impostazioni). Sotto ci sono tre schede:"))
+               "il pulsante <b>Informazioni</b> (guida, crediti e impostazioni). Sotto ci sono quattro schede:"))
     s += punti("<b>Riferimento</b>: analizzi il brano che suona bene e salvi il profilo.",
                "<b>Elabora</b>: apri il file da migliorare, regoli, ascolti e salvi.",
-               "<b>Serie</b>: elabori una cartella intera con le stesse impostazioni.")
+               "<b>Serie</b>: elabori una cartella intera con le stesse impostazioni.",
+               "<b>Dividi</b>: dividi la registrazione di un lato di disco in un file per brano.")
     s.append(P("Il tema chiaro o scuro segue quello del sistema; puoi sceglierlo anche nelle Impostazioni. "
                "Passando il mouse sui grafici vedi i valori in ogni punto."))
 
     # --- 4 ---
+    s.append(PageBreak())
     s.append(P("4. Scheda Riferimento", "h1"))
     s.append(immagine("riferimento.png", didascalia="La scheda Riferimento dopo l'analisi di un brano."))
     s += punti("<b>Analizza riferimento…</b>: scegli il brano che suona bene. L'analisi richiede pochi secondi.",
@@ -377,7 +380,35 @@ def contenuto():
     s.append(PageBreak())
 
     # --- 8 ---
-    s.append(P("8. Informazioni e Impostazioni", "h1"))
+    s.append(P("8. Scheda Dividi", "h1"))
+    s.append(immagine("dividi.png", didascalia="Un lato di disco diviso in cinque brani."))
+    s.append(P("Per le registrazioni di un lato intero di un disco (o di una cassetta): diventano un file "
+               "per brano. È una scheda a parte, le altre non cambiano."))
+    s += punti("<b>Apri facciata…</b>: il programma trova da solo le pause tra i brani, il silenzio "
+               "iniziale e il solco finale. La soglia del silenzio la calcola sul disco stesso, così "
+               "fruscio, crepitio e rombo non lo ingannano.",
+               "<b>Pausa minima</b> (1,5 s): quanto deve durare il silenzio tra due brani. Alzala se un "
+               "brano con uno stacco viene tagliato in due; abbassala se due brani non vengono separati.",
+               "<b>Brani</b>: «Auto», oppure il numero di brani del lato se lo sai: il programma sceglie "
+               "le pause migliori. Dopo un cambio premi <b>Trova le pause</b>.",
+               "Sulla forma d'onda i brani sono numerati; i <b>tagli</b> sono arancio, l'<b>inizio</b> e la "
+               "<b>fine</b> verdi. Trascinali per spostarli.",
+               "Un clic in un punto e <b>+ Aggiungi taglio</b> divide un brano; scelto un taglio, "
+               "<b>- Togli taglio</b> unisce i due brani. <b>Ascolta il taglio</b> fa sentire 3 "
+               "secondi prima e 3 dopo.",
+               "Nella tabella, doppio clic sul titolo per scriverlo. A destra artista e album: finiscono "
+               "nei tag di ogni file, con titolo e numero di brano.",
+               "<b>Salva i brani…</b>: scegli la cartella; i file si chiamano «01 - Titolo.flac». Ogni brano "
+               "ha una dissolvenza brevissima ai bordi, così sui tagli non ci sono «tic».")
+    s.append(nota("<b>Applica le regolazioni</b> (accesa di default): prima di dividere, il lato intero passa "
+                  "dalle regolazioni della scheda Elabora (restauro vinile, EQ, stereo, calore, ambienza, "
+                  "volume). Il restauro lavora su tutto il disco e il volume resta <b>uguale per tutti i "
+                  "brani</b>: i pezzi lenti non vengono alzati come quelli forti. Spenta, i brani sono "
+                  "identici all'originale."))
+    s.append(PageBreak())
+
+    # --- 9 ---
+    s.append(P("9. Informazioni e Impostazioni", "h1"))
     riga = Table([[immagine("informazioni.png", LARGH / 2 - 3 * mm, semplice=True),
                    immagine("impostazioni.png", LARGH / 2 - 3 * mm, semplice=True)]],
                  colWidths=[LARGH / 2, LARGH / 2])
@@ -398,8 +429,8 @@ def contenuto():
                "le regolazioni attuali puoi scegliere <i>Salva…</i>, <i>Non salvare</i> o <i>Annulla</i>.")
     s.append(PageBreak())
 
-    # --- 9 ---
-    s.append(P("9. Consigli pratici", "h1"))
+    # --- 10 ---
+    s.append(P("10. Consigli pratici", "h1"))
     s.append(P("Il riferimento giusto", "h2"))
     s += punti("Scegli un brano dello stesso genere e con un arrangiamento simile al file da trattare.",
                "Meglio un file non compresso (WAV, AIFF, FLAC) o un MP3 a 320 kbps.",
@@ -435,8 +466,8 @@ def contenuto():
                   "«migliore». Se l'indicatore del limiter è arancione o rosso e il suono perde limpidezza, "
                   "abbassa il volume d'uscita di 1–2 LUFS."))
 
-    # --- 10 ---
-    s.append(P("10. Problemi e soluzioni", "h1"))
+    # --- 11 ---
+    s.append(P("11. Problemi e soluzioni", "h1"))
     s.append(tabella([
         ["Problema", "Cosa fare"],
         ["Mac: «l'app è danneggiata»", "Comando xattr nel Terminale (capitolo 2)."],
@@ -454,8 +485,8 @@ def contenuto():
                                                 "del declick o il decrackle."],
     ], [58 * mm, LARGH - 58 * mm]))
 
-    # --- 11 ---
-    s.append(KeepTogether([P("11. Licenza e crediti", "h1"), P("AudioOptimizer è software libero con licenza <b>GPL-3.0</b>: puoi usarlo, studiarlo, "
+    # --- 12 ---
+    s.append(KeepTogether([P("12. Licenza e crediti", "h1"), P("AudioOptimizer è software libero con licenza <b>GPL-3.0</b>: puoi usarlo, studiarlo, "
                "modificarlo e ridistribuirlo; chi distribuisce versioni modificate deve pubblicarne anche il "
                "codice.")]))
     s.append(P("Usa: FFmpeg (LGPL/GPL), Qt per Python / PySide6 (LGPL), NumPy e SciPy (BSD), pyloudnorm "

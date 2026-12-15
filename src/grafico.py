@@ -2,6 +2,8 @@
 
 import math
 
+import numpy as np
+
 from PySide6.QtCore import QPointF, QRectF, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
@@ -477,4 +479,197 @@ class Interruttore(QWidget):
             p.setPen(QPen(QColor(c["accento"]), 1.2))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(r.adjusted(-0.5, -0.5, 0.5, 0.5), r.height() / 2, r.height() / 2)
+        p.end()
+
+
+class FormaOnda(QWidget):
+    """Forma d'onda di una facciata intera, con inizio, fine e tagli tra i brani.
+
+    Clic: sceglie un punto (cursore) o un taglio. Trascinando si sposta il taglio
+    (o l'inizio e la fine). Rotella: niente zoom, la facciata si vede sempre intera.
+    """
+
+    cambiato = Signal()          # tagli, inizio o fine spostati
+    selezione = Signal(int)      # indice del taglio scelto (-1 nessuno)
+    cursore_mosso = Signal(int)  # punto scelto, in campioni
+
+    MARGINI = (12, 22, 12, 22)
+    COLONNE = 4000               # risoluzione dell'inviluppo precalcolato
+    PRESA = 6                    # pixel di tolleranza per prendere un taglio
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(150)
+        self.n = 0
+        self.sr = 44100
+        self.picchi = None       # (COLONNE, 2): minimo e massimo
+        self.inizio = 0
+        self.fine = 0
+        self.tagli = []
+        self.scelto = -1         # indice in self.tagli
+        self.cursore = None
+        self._trascina = None    # ("taglio", i) / ("inizio",) / ("fine",)
+        self._sopra = None
+
+    # --- dati ---
+    def imposta_audio(self, audio, sr):
+        x = np.asarray(audio, dtype=np.float32)
+        if x.ndim == 2:
+            x = x.mean(axis=1)
+        self.n = len(x)
+        self.sr = sr
+        k = max(1, self.n // self.COLONNE)
+        m = (self.n // k) * k
+        blocchi = x[:m].reshape(-1, k) if m else np.zeros((1, 1), np.float32)
+        self.picchi = np.stack([blocchi.min(axis=1), blocchi.max(axis=1)], axis=1)
+        self.inizio, self.fine, self.tagli, self.scelto, self.cursore = 0, self.n, [], -1, None
+        self.update()
+
+    def imposta_tagli(self, inizio, fine, tagli):
+        self.inizio, self.fine = int(inizio), int(fine)
+        self.tagli = sorted(int(t) for t in tagli)
+        self.scelto = -1
+        self.update()
+        self.selezione.emit(-1)
+
+    # --- coordinate ---
+    def _area(self):
+        s, a, d, b = self.MARGINI
+        return QRectF(self.rect()).adjusted(s, a, -d, -b)
+
+    def _x(self, campione, r):
+        return r.left() + (campione / max(1, self.n)) * r.width()
+
+    def _campione(self, x, r):
+        t = (x - r.left()) / max(1.0, r.width())
+        return int(min(max(t, 0.0), 1.0) * self.n)
+
+    def _vicino(self, x):
+        """Che cosa c'è sotto il mouse: ("taglio", i), ("inizio",), ("fine",) o None."""
+        r = self._area()
+        migliore, dist = None, self.PRESA + 1
+        for i, t in enumerate(self.tagli):
+            d = abs(self._x(t, r) - x)
+            if d < dist:
+                migliore, dist = ("taglio", i), d
+        for nome, v in (("inizio", self.inizio), ("fine", self.fine)):
+            d = abs(self._x(v, r) - x)
+            if d < dist:
+                migliore, dist = (nome,), d
+        return migliore
+
+    # --- mouse ---
+    def mousePressEvent(self, e):
+        if self.n == 0 or e.button() != Qt.LeftButton:
+            return
+        x = e.position().x()
+        v = self._vicino(x)
+        if v is not None:
+            self._trascina = v
+            if v[0] == "taglio":
+                self.scelto = v[1]
+                self.selezione.emit(self.scelto)
+        else:
+            self.scelto = -1
+            self.selezione.emit(-1)
+            self.cursore = self._campione(x, self._area())
+            self.cursore_mosso.emit(self.cursore)
+        self.update()
+
+    def mouseMoveEvent(self, e):
+        x = e.position().x()
+        if self._trascina is None:
+            v = self._vicino(x)
+            self.setCursor(Qt.SizeHorCursor if v else Qt.ArrowCursor)
+            return
+        c = self._campione(x, self._area())
+        margine = int(0.5 * self.sr)
+        if self._trascina[0] == "taglio":
+            i = self._trascina[1]
+            sinistra = self.tagli[i - 1] if i > 0 else self.inizio
+            destra = self.tagli[i + 1] if i + 1 < len(self.tagli) else self.fine
+            self.tagli[i] = int(min(max(c, sinistra + margine), destra - margine))
+        elif self._trascina[0] == "inizio":
+            limite = self.tagli[0] if self.tagli else self.fine
+            self.inizio = int(min(max(c, 0), limite - margine))
+        else:
+            limite = self.tagli[-1] if self.tagli else self.inizio
+            self.fine = int(max(min(c, self.n), limite + margine))
+        self.update()
+
+    def mouseReleaseEvent(self, _e):
+        if self._trascina is not None:
+            self._trascina = None
+            self.cambiato.emit()
+
+    # --- disegno ---
+    def paintEvent(self, _e):
+        c = tema.colori()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(c["grafico"]))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        r = self._area()
+        if self.n == 0 or self.picchi is None:
+            p.setPen(QColor(c["testo2"]))
+            p.drawText(r, Qt.AlignCenter, "Apri la registrazione di una facciata intera")
+            p.end()
+            return
+        meta = r.center().y()
+        alt = r.height() / 2
+        # brani: fasce alternate e numero
+        punti = [self.inizio] + self.tagli + [self.fine]
+        for k in range(len(punti) - 1):
+            x0, x1 = self._x(punti[k], r), self._x(punti[k + 1], r)
+            if k % 2 == 1:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(c["pannello2"]))
+                p.drawRect(QRectF(x0, r.top(), x1 - x0, r.height()))
+            p.setPen(QColor(c["testo2"]))
+            if x1 - x0 > 18:
+                p.drawText(QRectF(x0, 2, x1 - x0, self.MARGINI[1] - 4), Qt.AlignCenter, str(k + 1))
+        # forma d'onda
+        col = QColor(c["accento"])
+        larg = max(1, int(r.width()))
+        idx = np.linspace(0, len(self.picchi), larg + 1).astype(int)
+        p.setPen(QPen(col, 1))
+        for j in range(larg):
+            a, b = idx[j], max(idx[j] + 1, idx[j + 1])
+            mn = float(self.picchi[a:b, 0].min())
+            mx = float(self.picchi[a:b, 1].max())
+            x = r.left() + j + 0.5
+            p.drawLine(QPointF(x, meta - mx * alt), QPointF(x, meta - mn * alt))
+        # fuori dai brani: velato
+        velo = QColor(c["grafico"])
+        velo.setAlpha(190)
+        p.setPen(Qt.NoPen)
+        p.setBrush(velo)
+        p.drawRect(QRectF(r.left(), r.top(), self._x(self.inizio, r) - r.left(), r.height()))
+        xf = self._x(self.fine, r)
+        p.drawRect(QRectF(xf, r.top(), r.right() - xf, r.height()))
+        # inizio, fine, tagli
+        for v in (self.inizio, self.fine):
+            p.setPen(QPen(QColor(c["verde"]), 2, Qt.DashLine))
+            x = self._x(v, r)
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+        for i, t in enumerate(self.tagli):
+            x = self._x(t, r)
+            p.setPen(QPen(QColor(c["arancio"]), 3 if i == self.scelto else 1.6))
+            p.drawLine(QPointF(x, r.top() - 4), QPointF(x, r.bottom() + 4))
+        if self.cursore is not None:
+            p.setPen(QPen(QColor(c["testo"]), 1, Qt.DotLine))
+            x = self._x(self.cursore, r)
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+        # minuti
+        p.setPen(QColor(c["testo2"]))
+        durata = self.n / self.sr
+        passo = 60 if durata > 240 else 30 if durata > 90 else 10
+        s = 0
+        while s <= durata:
+            x = min(max(self._x(s * self.sr, r), r.left() + 24), r.right() - 24)
+            p.drawText(QRectF(x - 24, r.bottom() + 4, 48, 16), Qt.AlignCenter,
+                       "%d:%02d" % (s // 60, s % 60))
+            s += passo
         p.end()

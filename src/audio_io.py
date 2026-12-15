@@ -210,10 +210,11 @@ def leggi(percorso):
     return audio, sr, info
 
 
-def scrivi(percorso, audio, frequenza, formato, originale=None, avanzamento=None):
+def scrivi(percorso, audio, frequenza, formato, originale=None, avanzamento=None, tag=None):
     """Scrive l'audio nel formato scelto.
 
-    Se `originale` è indicato, ne copia i tag (titolo, artista…).
+    Se `originale` è indicato, ne copia i tag (titolo, artista…); `tag` (dict,
+    per esempio {"title": …, "track": "3/8"}) li imposta o li sostituisce.
     avanzamento(frazione 0..1), se indicato, riceve a che punto è la scrittura.
     """
     if formato not in FORMATI:
@@ -232,6 +233,9 @@ def scrivi(percorso, audio, frequenza, formato, originale=None, avanzamento=None
     if originale:
         cmd += ["-i", originale, "-map", "0:a", "-map_metadata", "1"]
     cmd += FORMATI[formato][3]
+    for chiave, valore in (tag or {}).items():
+        if valore not in (None, ""):
+            cmd += ["-metadata", "%s=%s" % (chiave, valore)]
     cmd.append(percorso)
 
     if avanzamento is None:
