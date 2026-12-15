@@ -156,6 +156,7 @@ def contenuto():
                "e il rombo del giradischi dalle registrazioni da disco.",
                "<b>Equalizzazione</b>: la curva di frequenza (bassi, medi, alti) si avvicina a quella del "
                "riferimento.",
+               "<b>De-esser</b> (facoltativo): abbassa le «s» troppo forti della voce.",
                "<b>Ampiezza stereo</b>: i lati si allargano o si stringono come nel riferimento, banda per banda; "
                "il centro non viene toccato.",
                "<b>Calore</b>: una saturazione leggera da nastro o da valvola, a tua scelta.",
@@ -278,7 +279,7 @@ def contenuto():
                  colWidths=[76 * mm, LARGH - 76 * mm])
     riga.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     s.append(riga)
-    s.append(nota("<b>Per controllare</b>: nell'ascolto scegli <b>C Rumore tolto</b>. Senti solo quello che il "
+    s.append(nota("<b>Per controllare</b>: nell'ascolto scegli <b>C Tolto</b>. Senti solo quello che il "
                   "restauro ha tolto: devono essere clic, crepitio e fruscio, non musica. Se senti pezzi di "
                   "batteria o di piatti, abbassa la sensibilità, il decrackle o il de-hiss."))
     s.append(P("Equalizzazione", "h2"))
@@ -287,6 +288,14 @@ def contenuto():
                "(segue più da vicino il riferimento).",
                "Protezioni automatiche: massimo ±12 dB, niente spinta dove il file non ha contenuto (per "
                "esempio un MP3 tagliato in alto), sub-bassi sotto i 30 Hz lasciati stare.")
+    s.append(P("De-esser", "h2"))
+    s += punti("Nella scheda <b>EQ</b>, spento di default: abbassa le sibilanti della voce («s», «z», "
+               "«c» dolci) solo quando sono troppo forti e solo per quell'istante.",
+               "<b>Riduzione massima</b>: da 2 a 10 dB (si parte da 6). <b>Frequenza</b>: <i>Auto</i> trova "
+               "da solo dove sibila la voce; <i>5 kHz</i> per voci maschili, <i>9 kHz</i> per voci femminili "
+               "e sibilanti taglienti.",
+               "Lavora al centro, dove sta la voce, e lascia stare i colpi brevi (charleston, piatti). "
+               "Con <b>C Tolto</b> devono sentirsi solo le «sss».")
     s.append(PageBreak())
     s.append(P("Ampiezza stereo", "h2"))
     riga = Table([[immagine("stereo.png", 72 * mm, semplice=True),
@@ -346,7 +355,7 @@ def contenuto():
                "il cursore.",
                "<b>A Originale</b> / <b>B Risultato</b>: passi dall'uno all'altro senza interruzioni. B si "
                "ricalcola da solo ogni volta che cambi una regolazione («B Preparo…» per un attimo).",
-               "<b>C Rumore tolto</b> (solo con il restauro vinile acceso): senti soltanto quello che il "
+               "<b>C Tolto</b> (con il restauro vinile o il de-esser accesi): senti soltanto quello che il "
                "restauro ha tolto, per controllare che non abbia preso anche musica.",
                "<b>Stesso volume</b>: confronta A e B allo stesso livello, per giudicare solo il suono e non "
                "il volume.",
@@ -445,7 +454,7 @@ def contenuto():
         ["Tetto picchi", "−1.0 dBTP", "−0.3 solo se il file non verrà convertito in MP3/AAC"],
     ], [38 * mm, 40 * mm, LARGH - 78 * mm]))
     s.append(P("Dischi in vinile", "h2"))
-    s += punti("Accendi <b>Restauro vinile</b> con Declick <i>Media</i> e ascolta <b>C Rumore tolto</b>.",
+    s += punti("Accendi <b>Restauro vinile</b> con Declick <i>Media</i> e ascolta <b>C Tolto</b>.",
                "Se restano clic in B passa ad <i>Alta</i>; se in C senti musica scendi a <i>Bassa</i>.",
                "Decrackle dal 20 al 40% per i dischi con crepitio; lascialo a zero sui dischi puliti.",
                "De-hiss dal 20 al 40% se si sente il fruscio nei passaggi quieti; più su il suono può "
@@ -481,7 +490,7 @@ def contenuto():
         ["Il file è segnalato come già distorto", "Il clipping c'era già: il programma non può ripararlo."],
         ["Salvataggio lento", "I brani lunghi richiedono qualche decina di secondi: è normale."],
         ["Aggiorna non trova GitHub", "Controlla la connessione; oppure scarica AudioOptimizer_App.zip a mano."],
-        ["In «C Rumore tolto» si sente musica", "Il restauro prende anche note vere: abbassa la sensibilità "
+        ["In «C Tolto» si sente musica", "Il restauro prende anche note vere: abbassa la sensibilità "
                                                 "del declick o il decrackle."],
     ], [58 * mm, LARGH - 58 * mm]))
 

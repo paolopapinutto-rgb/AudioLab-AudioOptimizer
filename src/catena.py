@@ -8,6 +8,7 @@ import numpy as np
 import ambienza
 import analisi
 import declick
+import deesser
 import decrackle
 import dehiss
 import rumble
@@ -25,6 +26,9 @@ PREDEFINITE = {
     "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
     "eq_dettaglio": "medio",   # morbido / medio / preciso
+    "deesser_attivo": False,       # abbassa le sibilanti della voce
+    "deesser_db": 6.0,             # riduzione massima
+    "deesser_frequenza": "auto",   # auto / 5k / 7k / 9k
     "stereo_attivo": True,
     "stereo_quantita": 0.5,    # 0..1
     "bassi_mono": False,
@@ -122,6 +126,7 @@ FASI = {
     "lettura": ("Lettura e analisi", 3.0),
     "restauro": ("Restauro vinile", 3.5),
     "eq": ("Equalizzazione", 1.0),
+    "deesser": ("De-esser", 0.5),
     "stereo": ("Ampiezza stereo", 0.5),
     "calore": ("Calore", 3.0),
     "ambienza": ("Ambienza", 1.5),
@@ -140,6 +145,8 @@ def fasi_attive(imp, profilo_rif, profilo_file, formato=None, lettura=False):
         f.append("restauro")
     if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
         f.append("eq")
+    if imp.get("deesser_attivo", False) and imp.get("deesser_db", 0) > 0:
+        f.append("deesser")
     if correzione_lati(imp, profilo_rif, profilo_file) is not None:
         f.append("stereo")
     if imp.get("calore_attivo", True) and imp["calore_quantita"] > 0:
@@ -219,7 +226,7 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
             audio = rumble.applica(audio, sr)
         av("restauro", 1)
         info["restauro"] = True
-        if tieni_rumore:  # per l'ascolto "Rumore tolto"
+        if tieni_rumore:  # per l'ascolto "Tolto"
             info["rumore"] = prima - audio
     if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
         av("eq", 0)
@@ -227,6 +234,16 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
                                          imp["eq_dettaglio"], imp["eq_quantita"])
         audio, _ = eq_match.applica(audio, sr, f, d, lufs_riferimento, proteggi_picchi=False)
         info["eq"] = True
+    info["deesser"] = False
+    if imp.get("deesser_attivo", False) and imp.get("deesser_db", 0) > 0:
+        av("deesser", 0)
+        prima_d = np.asarray(audio, dtype=np.float32)
+        audio, info["sibilanti"] = deesser.applica(prima_d, sr, float(imp["deesser_db"]),
+                                                   imp.get("deesser_frequenza", "auto"))
+        info["deesser"] = True
+        if tieni_rumore:  # nell'ascolto "Tolto" anche le sibilanti abbassate
+            tolto = prima_d - audio
+            info["rumore"] = info["rumore"] + tolto if "rumore" in info else tolto
     lati = correzione_lati(imp, profilo_rif, profilo_file)
     if lati is not None:
         av("stereo", 0)
@@ -251,7 +268,8 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp, avanzamento=None):
                           avanzamento=av)
     av("volume", 0)
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
-    cambiato = info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
+    cambiato = (info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
+                or info["deesser"])
     lufs_ora = profilo_file.get("lufs") if not cambiato else None
     if not imp.get("limiter", True):
         audio, vol = loudness.applica_senza_limiter(audio, sr, lufs_obiettivo(imp, profilo_rif),
@@ -307,9 +325,10 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
         return np.asarray(pezzo, dtype=np.float32).copy(), {}
     lufs_pezzo = loudness.misura_lufs(pezzo, sr)
     pezzo, info = _timbro(pezzo, sr, profilo_rif, profilo_file, imp, lufs_pezzo, tieni_rumore=True)
-    restauro = {k: info[k] for k in ("clic", "rumore") if k in info}
+    restauro = {k: info[k] for k in ("clic", "rumore", "sibilanti") if k in info}
     lufs_brano = profilo_file.get("lufs")
-    cambiato = info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
+    cambiato = (info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
+                or info["deesser"])
     if cambiato and lufs_pezzo is not None and lufs_brano is not None:
         # restauro, stereo e calore cambiano un po' il volume: si stima sul pezzo di quanto
         dopo = loudness.misura_lufs(pezzo, sr)

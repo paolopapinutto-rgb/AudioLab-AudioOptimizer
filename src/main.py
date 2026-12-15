@@ -26,6 +26,7 @@ import catena  # noqa: E402
 import controlli  # noqa: E402
 import ambienza  # noqa: E402
 import declick  # noqa: E402
+import deesser  # noqa: E402
 import dividi  # noqa: E402
 import preset  # noqa: E402
 import loudness  # noqa: E402
@@ -39,7 +40,7 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.7.1"
+VERSIONE = "1.8"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -504,6 +505,38 @@ class Finestra(QMainWindow):
         ], catena.PREDEFINITE["eq_dettaglio"])
         imp.addLayout(seg)
 
+        # De-esser (sibilanti della voce)
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
+        riga, self.int_deesser = _titolo_con_interruttore(
+            "De-esser", catena.PREDEFINITE["deesser_attivo"], "Accendi o spegni il de-esser")
+        imp.addLayout(riga)
+        imp.addWidget(_label("RIDUZIONE MASSIMA", "etichetta"))
+        self.cursore_deesser = QSlider(Qt.Horizontal)
+        self.cursore_deesser.setRange(2, 10)
+        self.cursore_deesser.setValue(int(catena.PREDEFINITE["deesser_db"]))
+        self.cursore_deesser.setToolTip("Quanto può abbassare, al massimo, una sibilante")
+        self.lbl_deesser = _label("%d dB" % self.cursore_deesser.value(), "percentuale")
+        self.lbl_deesser.setMinimumWidth(76)
+        self.lbl_deesser.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        rd = QHBoxLayout()
+        rd.addWidget(self.cursore_deesser, 1)
+        rd.addWidget(self.lbl_deesser)
+        imp.addLayout(rd)
+        imp.addWidget(_label("FREQUENZA", "etichetta"))
+        self.gruppo_deesser, segde = _segmenti(self, [
+            ("auto", deesser.FREQUENZE["auto"], "Trova da solo dove sibila questa voce (tra 4,5 e 10 kHz)"),
+            ("5k", deesser.FREQUENZE["5k"], "Voci maschili, sibilanti scure"),
+            ("7k", deesser.FREQUENZE["7k"], "La via di mezzo"),
+            ("9k", deesser.FREQUENZE["9k"], "Voci femminili, sibilanti chiare e taglienti"),
+        ], catena.PREDEFINITE["deesser_frequenza"])
+        imp.addLayout(segde)
+        self.lbl_sibilanti = _label("Abbassa solo le «s» troppo forti della voce, solo per quell'istante. "
+                                    "Ascolta «C  Tolto»: devono sentirsi solo le «sss».",
+                                    "etichetta", True)
+        imp.addWidget(self.lbl_sibilanti)
+
         imp = nuova_pagina("Stereo")
         # Ampiezza stereo
         riga, self.int_stereo = _titolo_con_interruttore(
@@ -698,7 +731,7 @@ class Finestra(QMainWindow):
         self.gruppo_ab, seg_ab = _segmenti(self, [
             ("A", "A  Originale", "Il file com'è adesso"),
             ("B", "B  Risultato", "Il file con le impostazioni attuali"),
-            ("C", "C  Rumore tolto", "Solo quello che il restauro vinile ha tolto: "
+            ("C", "C  Tolto", "Solo quello che restauro vinile e de-esser hanno tolto: "
                                      "devono sentirsi clic, crepitio e fruscio, non musica"),
         ], "B")
         self.lbl_tempo = _label("0:00 / 0:30", "tempo")
@@ -761,6 +794,10 @@ class Finestra(QMainWindow):
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
         self.int_ambienza.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
+        self.int_deesser.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
+        self.cursore_deesser.valueChanged.connect(
+            lambda v: (self.lbl_deesser.setText("%d dB" % v), self._programma_b()))
+        self.gruppo_deesser.buttonClicked.connect(lambda _b: self._programma_b())
         self.cursore_ambienza.valueChanged.connect(
             lambda v: (self.lbl_ambienza.setText("%d%%" % v), self._programma_b()))
         self.gruppo_ambienza.buttonClicked.connect(lambda _b: self._programma_b())
@@ -952,6 +989,8 @@ class Finestra(QMainWindow):
         self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
         self.int_ambienza.setChecked(bool(imp["ambienza_attivo"]))
+        self.int_deesser.setChecked(bool(imp["deesser_attivo"]))
+        self.cursore_deesser.setValue(int(round(float(imp["deesser_db"]))))
         self.cursore_ambienza.setValue(int(round(float(imp["ambienza_quantita"]) * 100)))
         self.int_restauro.setChecked(bool(imp["restauro_attivo"]))
         self.chk_antirumble.setChecked(bool(imp["antirumble"]))
@@ -966,6 +1005,7 @@ class Finestra(QMainWindow):
         scegli(self.gruppo_precisione, imp["stereo_precisione"])
         scegli(self.gruppo_calore, imp["calore_carattere"])
         scegli(self.gruppo_ambienza, imp["ambienza_tipo"])
+        scegli(self.gruppo_deesser, imp["deesser_frequenza"])
         scegli(self.gruppo_volume, imp["volume"])
         self.chk_bassi_mono.setChecked(bool(imp["bassi_mono"]))
         self.chk_non_schiacciare.setChecked(bool(imp["non_schiacciare"]))
@@ -1763,6 +1803,9 @@ class Finestra(QMainWindow):
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
             ambienza_attivo=self.int_ambienza.isChecked(),
+            deesser_attivo=self.int_deesser.isChecked(),
+            deesser_db=float(self.cursore_deesser.value()),
+            deesser_frequenza=_scelta(self.gruppo_deesser, "auto"),
             ambienza_quantita=self.cursore_ambienza.value() / 100.0,
             ambienza_tipo=_scelta(self.gruppo_ambienza, "stanza"),
             eq_quantita=self._quantita(),
@@ -1882,6 +1925,9 @@ class Finestra(QMainWindow):
         ca = self.int_calore.isChecked()
         for w in [self.cursore_calore, self.lbl_calore] + list(self.gruppo_calore.buttons()):
             w.setEnabled(ca)
+        de = self.int_deesser.isChecked()
+        for w in [self.cursore_deesser, self.lbl_deesser] + list(self.gruppo_deesser.buttons()):
+            w.setEnabled(de)
         am = self.int_ambienza.isChecked()
         for w in [self.cursore_ambienza, self.lbl_ambienza] + list(self.gruppo_ambienza.buttons()):
             w.setEnabled(am)
@@ -1924,32 +1970,40 @@ class Finestra(QMainWindow):
         for w in [self.btn_play, self.cursore_estratto, self.chk_stesso_volume, self.btn_forte] + \
                 list(self.gruppo_ab.buttons()):
             w.setEnabled(c_e)
-        self._bottone_ab("C").setEnabled(c_e and self.int_restauro.isChecked())
+        self._bottone_ab("C").setEnabled(c_e and self._c_attivo())
 
     def _bottone_ab(self, chiave):
         for b in self.gruppo_ab.buttons():
             if b.property("chiave") == chiave:
                 return b
 
+    def _c_attivo(self):
+        """L'ascolto «C  Tolto» ha senso solo se qualcosa toglie: restauro o de-esser."""
+        return self.int_restauro.isChecked() or self.int_deesser.isChecked()
+
     def _aggiorna_restauro(self):
         acceso = self.int_restauro.isChecked()
-        if not acceso:
+        if not self._c_attivo():
             self.lettore.svuota("C")
             if self.lettore.scelta == "C":
                 self._bottone_ab("B").setChecked(True)
                 self.lettore.scegli("B")
+        if not acceso:
             self.lbl_clic.setText(TESTO_RESTAURO_SPENTO)
         else:
-            self.lbl_clic.setText("Ascolta «C  Rumore tolto» per controllare: devono sentirsi "
+            self.lbl_clic.setText("Ascolta «C  Tolto» per controllare: devono sentirsi "
                                   "solo clic, crepitio e fruscio, non musica.")
         self._abilita_ascolto()
         self._programma_b()
 
     def _mostra_restauro(self, info):
+        if self.int_deesser.isChecked() and info and "sibilanti" in info:
+            self.lbl_sibilanti.setText("Estratto di 30 s: %d sibilanti abbassate. Ascolta «C  Tolto»: "
+                                       "devono sentirsi solo le «sss»." % info["sibilanti"])
         if not self.int_restauro.isChecked():
             return
         if info and "clic" in info:
-            self.lbl_clic.setText("Estratto di 30 s: %s riparati. Ascolta «C  Rumore tolto»: "
+            self.lbl_clic.setText("Estratto di 30 s: %s riparati. Ascolta «C  Tolto»: "
                                   "devono sentirsi solo clic, crepitio e fruscio, non musica."
                                   % _clic(info["clic"]))
 
