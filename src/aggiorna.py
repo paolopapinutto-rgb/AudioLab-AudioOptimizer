@@ -42,7 +42,7 @@ def cartella_programma():
 
 def traslocata(cartella):
     """True se macOS fa girare l'app da una copia temporanea in sola lettura (App Translocation)."""
-    return bool(cartella) and "/AppTranslocation/" in cartella
+    return bool(cartella) and "AppTranslocation" in str(cartella).replace("\\", "/").split("/")
 
 
 TESTO_TRASLOCATA = (
