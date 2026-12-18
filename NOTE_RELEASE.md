@@ -6,9 +6,9 @@ AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina 
 
 | Sistema | File |
 |---|---|
-| Windows 10/11 (64 bit) | **AudioOptimizer_Windows.zip** |
-| Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.zip** |
-| Mac con chip M1, M2, M3, M4… (macOS 12.3 o più recente) | **AudioOptimizer_Mac_AppleSilicon.zip** |
+| Windows 10/11 (64 bit) | **AudioOptimizer_Setup.exe** (installatore) oppure AudioOptimizer_Windows.zip |
+| Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.dmg** oppure AudioOptimizer_Mac_Intel.zip |
+| Mac con chip M1, M2, M3, M4… (macOS 12.3 o più recente) | **AudioOptimizer_Mac_AppleSilicon.dmg** oppure AudioOptimizer_Mac_AppleSilicon.zip |
 | Aggiornamento (chi ha già la base 2, Windows e Mac) | **AudioOptimizer_App.zip** |
 | Guida all'uso (PDF, con le immagini) | **Guida_AudioOptimizer.pdf** |
 
@@ -16,9 +16,9 @@ Chi ha già AudioOptimizer installato può aggiornare con il pulsante **Aggiorna
 
 Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M…" = Apple Silicon, "Processore Intel…" = Intel.
 
-**Windows:** estrai lo zip dove vuoi (per esempio in Documenti) e avvia `AudioOptimizer.exe`.
+**Windows:** avvia `AudioOptimizer_Setup.exe` e segui i passi: crea il collegamento nel menu Start (e, se vuoi, sul desktop), non chiede la password di amministratore e si disinstalla da Impostazioni → App. Se compare «Windows ha protetto il PC» scegli «Ulteriori informazioni» → «Esegui comunque» (il programma non è firmato). In alternativa estrai lo zip dove vuoi e avvia `AudioOptimizer.exe`.
 
-**Mac:** estrai lo zip, sposta la cartella AudioOptimizer col Finder dove vuoi tenerla (per esempio in Applicazioni), poi la prima volta tasto destro su AudioOptimizer.app → Apri → Apri (l'app non è firmata da Apple). Se macOS dice che l'app "è danneggiata" (succede soprattutto sui Mac con chip M), apri il Terminale e scrivi `xattr -dr com.apple.quarantine ` seguito dalla cartella AudioOptimizer trascinata nella finestra, poi Invio.
+**Mac:** apri il file `.dmg` e trascina la cartella AudioOptimizer su Applicazioni (oppure estrai lo zip e sposta la cartella col Finder), poi la prima volta tasto destro su AudioOptimizer.app → Apri → Apri (l'app non è firmata da Apple). Se macOS dice che l'app "è danneggiata" (succede soprattutto sui Mac con chip M), apri il Terminale e scrivi `xattr -dr com.apple.quarantine ` seguito dalla cartella AudioOptimizer trascinata nella finestra, poi Invio.
 
 ## Cosa fa
 

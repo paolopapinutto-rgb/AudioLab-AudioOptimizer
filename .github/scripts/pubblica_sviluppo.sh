@@ -50,10 +50,10 @@ NOTE="Ultima versione compilata dal ramo main: **App $VERSIONE**, richiede **bas
 **Hai già la base $BASE_MINIMA o più nuova?** (la vedi in alto a destra nel programma: «versione … · base …»)
 Scarica solo [AudioOptimizer_App.zip]($URL/AudioOptimizer_App.zip) (pochi KB) ed estrailo dentro la cartella AudioOptimizer, sostituendo i file della cartella app.
 
-**Prima installazione o base più vecchia:** scarica il pacchetto completo (contiene la base $BASE e l'app $VERSIONE):
-- Windows: [AudioOptimizer_Windows.zip]($URL/AudioOptimizer_Windows.zip)
-- Mac Intel: [AudioOptimizer_Mac_Intel.zip]($URL/AudioOptimizer_Mac_Intel.zip)
-- Mac Apple Silicon (M1, M2…): AudioOptimizer_Mac_AppleSilicon.zip, se presente qui sotto (si compila su richiesta)
+**Prima installazione o base più vecchia:** scarica il programma completo (contiene la base $BASE e l'app $VERSIONE):
+- Windows: installatore [AudioOptimizer_Setup.exe]($URL/AudioOptimizer_Setup.exe) (oppure lo zip [AudioOptimizer_Windows.zip]($URL/AudioOptimizer_Windows.zip))
+- Mac Intel: immagine disco [AudioOptimizer_Mac_Intel.dmg]($URL/AudioOptimizer_Mac_Intel.dmg) (oppure lo zip [AudioOptimizer_Mac_Intel.zip]($URL/AudioOptimizer_Mac_Intel.zip))
+- Mac Apple Silicon (M1, M2…): AudioOptimizer_Mac_AppleSilicon.dmg / .zip, se presenti qui sotto (si compilano su richiesta)
 
 L'aggiornamento AudioOptimizer_App.zip è lo stesso per Windows e Mac.
 

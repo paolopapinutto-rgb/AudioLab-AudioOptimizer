@@ -171,25 +171,30 @@ def contenuto():
 
     # --- 2 ---
     s.append(P("2. Installazione e aggiornamenti", "h1"))
-    s.append(P("Scarica lo zip per il tuo sistema dalla pagina delle release su GitHub:"))
+    s.append(P("Scarica il file per il tuo sistema dalla pagina delle release su GitHub:"))
     s.append(P("<font color='#1a8cff'>github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases</font>"))
     s.append(tabella([
         ["Sistema", "File da scaricare", "Requisiti"],
-        ["Windows", "AudioOptimizer_Windows.zip", "Windows 10 o 11, 64 bit"],
-        ["Mac Intel", "AudioOptimizer_Mac_Intel.zip", "macOS 11 o più recente"],
-        ["Mac con chip M", "AudioOptimizer_Mac_AppleSilicon.zip", "macOS 12.3 o più recente"],
-    ], [32 * mm, 72 * mm, LARGH - 104 * mm]))
+        ["Windows", "AudioOptimizer_Setup.exe (installatore) o _Windows.zip", "Windows 10 o 11, 64 bit"],
+        ["Mac Intel", "AudioOptimizer_Mac_Intel.dmg o .zip", "macOS 11 o più recente"],
+        ["Mac con chip M", "AudioOptimizer_Mac_AppleSilicon.dmg o .zip", "macOS 12.3 o più recente"],
+    ], [28 * mm, 86 * mm, LARGH - 114 * mm]))
     s.append(P("Che Mac ho?", "h2"))
     s.append(P("Menu Apple → Informazioni su questo Mac: «Chip Apple M…» vuol dire Apple Silicon, "
                "«Processore Intel…» vuol dire Intel."))
     s.append(P("Windows", "h2"))
-    s += punti("Estrai lo zip dove vuoi tenere il programma, per esempio in Documenti.",
-               "Apri la cartella <b>AudioOptimizer</b> e avvia <b>AudioOptimizer.exe</b>.",
+    s += punti("Avvia <b>AudioOptimizer_Setup.exe</b> e segui i passi: crea il collegamento nel menu "
+               "Start (e, se vuoi, sul desktop) e non chiede la password di amministratore, perché "
+               "installa nella cartella del tuo utente (così anche il pulsante Aggiorna può lavorare).",
                "Se Windows mostra «PC protetto», scegli <i>Ulteriori informazioni → Esegui comunque</i>: "
-               "il programma non è firmato.")
+               "il programma non è firmato.",
+               "Per toglierlo: Impostazioni → App → AudioLab AudioOptimizer → Disinstalla. I tuoi file "
+               "audio e i preset restano.",
+               "In alternativa: estrai lo zip dove vuoi e avvia <b>AudioOptimizer.exe</b>.")
     s.append(P("Mac", "h2"))
-    s += punti("Estrai lo zip e <b>sposta col Finder</b> la cartella AudioOptimizer dove vuoi tenerla "
-               "(Applicazioni o Documenti) <b>prima</b> del primo avvio.",
+    s += punti("Apri il file <b>.dmg</b> e trascina la cartella AudioOptimizer su <b>Applicazioni</b> "
+               "(oppure estrai lo zip e <b>sposta col Finder</b> la cartella dove vuoi tenerla) "
+               "<b>prima</b> del primo avvio.",
                "La prima volta: tasto destro su AudioOptimizer.app → <i>Apri</i> → <i>Apri</i>.",
                "Se macOS dice che l'app «è danneggiata»: apri il Terminale, scrivi "
                "<font name='Fira-B'>xattr -dr com.apple.quarantine</font> seguito da uno spazio, trascina "

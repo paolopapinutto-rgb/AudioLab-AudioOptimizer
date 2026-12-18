@@ -122,10 +122,33 @@ jobs:
           Compress-Archive -Path dist/AudioOptimizer/app -DestinationPath AudioOptimizer_App.zip -Force
           Get-Item AudioOptimizer_Windows.zip, AudioOptimizer_App.zip | Format-Table Name, Length
 
+      # installatore: AudioOptimizer_Setup.exe (Inno Setup), provato con un'installazione vera
+      - name: Installatore (Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $v = (Select-String -Path src/main.py -Pattern '^VERSIONE = "(.*)"').Matches[0].Groups[1].Value
+          & $iscc /Q "/DVersione=$v" installatore\AudioOptimizer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup non riuscito" }
+          Get-Item AudioOptimizer_Setup.exe | Format-Table Name, Length
+          # prova: installazione silenziosa, avvio, disinstallazione
+          $dir = Join-Path $env:RUNNER_TEMP "prova installazione"
+          Start-Process -FilePath .\AudioOptimizer_Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`"" -Wait
+          $vi = Join-Path $env:RUNNER_TEMP "vi.txt"
+          Start-Process -FilePath (Join-Path $dir "AudioOptimizer.exe") -ArgumentList "--versione","`"$vi`"" -Wait
+          Get-Content $vi
+          if (-not (Select-String -Path $vi -Pattern "^origine cartella app$" -Quiet)) { throw "Il programma installato non parte" }
+          Start-Process -FilePath (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path (Join-Path $dir "AudioOptimizer.exe")); $i++) { Start-Sleep 1 }
+          if (Test-Path (Join-Path $dir "AudioOptimizer.exe")) { throw "La disinstallazione non ha tolto il programma" }
+          "Installazione e disinstallazione provate"
+
       - uses: actions/upload-artifact@v4
         with:
           name: AudioOptimizer_Windows
           path: |
+            AudioOptimizer_Setup.exe
             AudioOptimizer_Windows.zip
             AudioOptimizer_App.zip
             Finestra_Windows.png
@@ -135,7 +158,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip AudioOptimizer_App.zip src/Guida_AudioOptimizer.pdf
+        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Setup.exe AudioOptimizer_Windows.zip AudioOptimizer_App.zip src/Guida_AudioOptimizer.pdf
 
   mac:
     name: Mac ${{ matrix.label }}
@@ -240,10 +263,22 @@ jobs:
       - name: Pacchetto
         run: ditto -c -k --sequesterRsrc pacchetto "AudioOptimizer_Mac_${{ matrix.label }}.zip"
 
+      # immagine disco: la cartella AudioOptimizer accanto al collegamento ad Applicazioni
+      - name: Immagine disco (.dmg)
+        run: |
+          rm -rf dmg && mkdir dmg
+          ditto pacchetto/AudioOptimizer dmg/AudioOptimizer
+          ln -s /Applications dmg/Applicazioni
+          hdiutil create -volname "AudioOptimizer" -srcfolder dmg -fs HFS+ -format UDZO -ov \
+            "AudioOptimizer_Mac_${{ matrix.label }}.dmg"
+          hdiutil verify "AudioOptimizer_Mac_${{ matrix.label }}.dmg"
+          ls -la "AudioOptimizer_Mac_${{ matrix.label }}.dmg"
+
       - uses: actions/upload-artifact@v4
         with:
           name: AudioOptimizer_Mac_${{ matrix.label }}
           path: |
+            AudioOptimizer_Mac_${{ matrix.label }}.dmg
             AudioOptimizer_Mac_${{ matrix.label }}.zip
             Finestra_Mac.png
           retention-days: 7
@@ -251,4 +286,4 @@ jobs:
       - name: Pubblica in "Versione di sviluppo"
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/pubblica_sviluppo.sh "AudioOptimizer_Mac_${{ matrix.label }}.zip"
+        run: bash .github/scripts/pubblica_sviluppo.sh "AudioOptimizer_Mac_${{ matrix.label }}.dmg" "AudioOptimizer_Mac_${{ matrix.label }}.zip"
