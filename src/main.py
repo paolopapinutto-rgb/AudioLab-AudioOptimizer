@@ -40,7 +40,7 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.8"
+VERSIONE = "1.8.1"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -2186,10 +2186,13 @@ class Finestra(QMainWindow):
             pass
         super().closeEvent(e)
 
-    def apri(self):
-        percorso, _ = QFileDialog.getOpenFileName(
-            self, "File da trattare", self.imp.cartella("file"), self._filtro_audio()
-        )
+    def apri(self, percorso=None):
+        """Apre il file da trattare: quello indicato (per esempio da VinylRecord all'avvio)
+        o, se manca, quello scelto nella finestra di dialogo."""
+        if not isinstance(percorso, str) or not percorso:
+            percorso, _ = QFileDialog.getOpenFileName(
+                self, "File da trattare", self.imp.cartella("file"), self._filtro_audio()
+            )
         if not percorso:
             return
         self.imp.ricorda_cartella("file", percorso)
@@ -2413,6 +2416,10 @@ def main():
     except Exception:
         pass
     f.show()
+    # file passato all'avvio (per esempio da VinylRecord: «Apri in AudioOptimizer»)
+    da_aprire = [a for a in sys.argv[1:] if not a.startswith("-") and os.path.isfile(a)]
+    if da_aprire:
+        QTimer.singleShot(400, lambda: f.apri(da_aprire[0]))
     sys.exit(app.exec())
 
 
