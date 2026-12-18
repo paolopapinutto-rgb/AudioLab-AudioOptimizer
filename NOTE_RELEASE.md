@@ -1,4 +1,4 @@
-# AudioLab - AudioOptimizer 1.8.1
+# AudioLab - AudioOptimizer 1.9
 
 AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina al suo suono i file "piatti": equalizzazione, ampiezza stereo, calore e volume, con un limiter trasparente. Tutto funziona sul tuo computer, senza internet.
 
@@ -24,7 +24,7 @@ Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M
 
 - **Riferimento:** analizza il brano buono e salva il **profilo** (curva di frequenza, ampiezza stereo per bande, LUFS, true peak, crest factor). EQ e stereo si misurano sulle **parti forti** (drop, ritornelli), così intro e break non spostano la correzione.
 - **Equalizzazione (EQ match)** a fase lineare: quanto applicare, dettaglio Morbido/Medio/Preciso, limite ±12 dB, nessuna spinta dove il file non ha contenuto (es. MP3 tagliati in alto).
-- **Ampiezza stereo:** lati verso il riferimento, precisione Bande o Fine, bassi in mono; il centro non viene toccato.
+- **Ampiezza stereo:** lati verso il riferimento, precisione Bande o Fine, bassi in mono; il centro non viene toccato. **Bilancia sinistra e destra:** porta i due canali allo stesso volume.
 - **Calore:** saturazione Nastro o Valvola, sovracampionata.
 - **Volume e limiter:** LUFS del riferimento o scelto, tetto true peak, clipper morbido + limiter con release adattivo, opzione **Non schiacciare**, indicatore del limiter; oppure uscita **senza limiter** (volume esatto in WAV 32 bit float).
 - **Restauro vinile:** de-click (con contatore dei clic), decrackle, anti-rumble e de-hiss; ascolto C del rumore tolto.
@@ -40,6 +40,11 @@ Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M
 - **Aggiorna:** il pulsante in alto a destra scarica e installa le versioni nuove (pochi KB).
 - **Informazioni e Impostazioni:** tema, cartelle e regolazioni ricordate, controllo degli aggiornamenti, **guida PDF** apribile dal programma.
 - Tema chiaro o scuro automatico.
+
+## Novità della 1.9
+
+- **Bilancia sinistra e destra** nella scheda Stereo: misura il volume di ciascun canale (come i LUFS, senza i silenzi) e corregge con un guadagno fisso, metà su un canale e metà sull'altro, così il volume generale non cambia. Le differenze minime (sotto 0,2 dB) si lasciano stare; quelle oltre 6 dB, di solito volute nel mix, non si toccano.
+- **Installatori:** `AudioOptimizer_Setup.exe` per Windows (senza password di amministratore, collegamenti nel menu Start e sul desktop, disinstallazione da Impostazioni → App) e immagine disco `.dmg` per Mac. Gli zip restano disponibili.
 
 ## Novità dalla 1.0 alla 1.8.1
 
