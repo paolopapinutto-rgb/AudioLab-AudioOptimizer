@@ -14,7 +14,7 @@ Si analizza una volta il brano di riferimento e si salva un **profilo**; il prof
 - **EQ match** con curva ammorbidita e cursore "quanto applicare" (0-100%)
 - **De-esser**: abbassa le «s» troppo forti della voce, solo quando servono
 - **Loudness**: uscita allo stesso LUFS del riferimento, con limiter
-- **Ampiezza stereo per bande** (Mid/Side), con precisione Bande, Fine o EQ lati (equalizzatore separato sui lati)
+- **Ampiezza stereo per bande** (Mid/Side), con precisione Bande, Fine o EQ lati (equalizzatore separato sui lati) e bilanciamento sinistra/destra
 - **Calore**: saturazione leggera regolabile ed enfasi sui medio-bassi
 - **Elaborazione in serie** di una cartella intera
 - **Tutti i formati audio** in entrata e in uscita (tramite FFmpeg): WAV, AIFF, FLAC, MP3, M4A/AAC, OGG, OPUS
@@ -97,6 +97,8 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.7 - scheda Dividi: divide la registrazione di una facciata in brani (pause trovate da sole, tagli da spostare, titoli e tag, regolazioni sul lato intero); guida con il capitolo Dividi
 - 1.7.1 - Mac: messaggio chiaro quando macOS avvia l'app da una copia in sola lettura (App Translocation), controllato prima di scaricare; l'avviso «già distorto» non scatta più per i pochi «piani» di un limiter
 - 1.8 - de-esser nella scheda EQ (abbassa le sibilanti della voce); l'ascolto C diventa «Tolto» (restauro e de-esser)
+- 1.8.1 - apre il file passato all'avvio (da VinylRecord «Apri in AudioOptimizer»)
+- 1.9 - «Bilancia sinistra e destra» nella scheda Stereo: i due canali allo stesso livello
 
 Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
 

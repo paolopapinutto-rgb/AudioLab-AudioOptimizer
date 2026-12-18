@@ -25,6 +25,7 @@ import calore  # noqa: E402
 import catena  # noqa: E402
 import controlli  # noqa: E402
 import ambienza  # noqa: E402
+import bilancia  # noqa: E402
 import declick  # noqa: E402
 import deesser  # noqa: E402
 import dividi  # noqa: E402
@@ -40,7 +41,7 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.8.1"
+VERSIONE = "1.9"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -538,6 +539,16 @@ class Finestra(QMainWindow):
         imp.addWidget(self.lbl_sibilanti)
 
         imp = nuova_pagina("Stereo")
+        # Bilanciamento sinistra/destra (indipendente dall'ampiezza stereo)
+        self.chk_bilancia = QCheckBox("Bilancia sinistra e destra")
+        self.chk_bilancia.setToolTip("Porta i due canali allo stesso volume, con un guadagno fisso su tutto "
+                                     "il brano (utile per i vinili con un canale più forte)")
+        imp.addWidget(self.chk_bilancia)
+        self.lbl_bilancia = _label("Apri un file per misurare i due canali.", "etichetta", True)
+        imp.addWidget(self.lbl_bilancia)
+        imp.addSpacing(10)
+        imp.addWidget(_separatore())
+        imp.addSpacing(4)
         # Ampiezza stereo
         riga, self.int_stereo = _titolo_con_interruttore(
             "Ampiezza stereo", catena.PREDEFINITE["stereo_attivo"], "Accendi o spegni l'ampiezza stereo")
@@ -794,6 +805,7 @@ class Finestra(QMainWindow):
         self.int_stereo.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_stereo()))
         self.int_calore.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
         self.int_ambienza.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._programma_b()))
+        self.chk_bilancia.toggled.connect(lambda _c: (self._aggiorna_bilancia(), self._programma_b()))
         self.int_deesser.cambiato.connect(lambda _a: (self._aggiorna_avviso(), self._aggiorna_restauro()))
         self.cursore_deesser.valueChanged.connect(
             lambda v: (self.lbl_deesser.setText("%d dB" % v), self._programma_b()))
@@ -989,6 +1001,7 @@ class Finestra(QMainWindow):
         self.int_stereo.setChecked(bool(imp["stereo_attivo"]))
         self.int_calore.setChecked(bool(imp["calore_attivo"]))
         self.int_ambienza.setChecked(bool(imp["ambienza_attivo"]))
+        self.chk_bilancia.setChecked(bool(imp["bilancia_lr"]))
         self.int_deesser.setChecked(bool(imp["deesser_attivo"]))
         self.cursore_deesser.setValue(int(round(float(imp["deesser_db"]))))
         self.cursore_ambienza.setValue(int(round(float(imp["ambienza_quantita"]) * 100)))
@@ -1803,6 +1816,7 @@ class Finestra(QMainWindow):
             stereo_attivo=self.int_stereo.isChecked(),
             calore_attivo=self.int_calore.isChecked(),
             ambienza_attivo=self.int_ambienza.isChecked(),
+            bilancia_lr=self.chk_bilancia.isChecked(),
             deesser_attivo=self.int_deesser.isChecked(),
             deesser_db=float(self.cursore_deesser.value()),
             deesser_frequenza=_scelta(self.gruppo_deesser, "auto"),
@@ -1976,6 +1990,19 @@ class Finestra(QMainWindow):
         for b in self.gruppo_ab.buttons():
             if b.property("chiave") == chiave:
                 return b
+
+    def _aggiorna_bilancia(self):
+        if self.profilo_file is None:
+            self.lbl_bilancia.setText("Apri un file per misurare i due canali.")
+            return
+        diff = self.profilo_file.get("sbilanciamento_db")
+        testo = bilancia.descrizione(diff)
+        if self.chk_bilancia.isChecked() and bilancia.da_correggere(diff):
+            testo += ": corretto (%s dB a sinistra, %s dB a destra)." % (
+                ("%+.1f" % (diff / 2)).replace(".", ","), ("%+.1f" % (-diff / 2)).replace(".", ","))
+        elif bilancia.da_correggere(diff):
+            testo += "."
+        self.lbl_bilancia.setText(testo)
 
     def _c_attivo(self):
         """L'ascolto «C  Tolto» ha senso solo se qualcosa toglie: restauro o de-esser."""
@@ -2210,6 +2237,7 @@ class Finestra(QMainWindow):
     def _aperto(self, risultato):
         self.audio, self.frequenza, self.info, self.profilo_file = risultato
         self._firma_salvata = None
+        self._aggiorna_bilancia()
         i = self.info
         formato = i["codec"]
         senza_perdita = i["codec"].startswith("pcm_") or i["codec"] in ("flac", "alac", "wavpack", "ape")

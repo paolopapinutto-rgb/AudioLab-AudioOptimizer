@@ -6,6 +6,7 @@ Usata sia per il singolo file sia (più avanti) per l'elaborazione in serie.
 import numpy as np
 
 import ambienza
+import bilancia
 import analisi
 import declick
 import deesser
@@ -23,6 +24,7 @@ PREDEFINITE = {
     "decrackle_quantita": 0.0,     # crepitio: 0 = spento
     "dehiss_quantita": 0.0,        # fruscio di fondo: 0 = spento
     "antirumble": False,           # passa-alto a 22 Hz contro il rombo del giradischi
+    "bilancia_lr": False,          # sinistra e destra allo stesso livello
     "eq_attivo": True,
     "eq_quantita": 0.7,        # 0..1
     "eq_dettaglio": "medio",   # morbido / medio / preciso
@@ -228,6 +230,15 @@ def _timbro(audio, sr, profilo_rif, profilo_file, imp, lufs_riferimento, tieni_r
         info["restauro"] = True
         if tieni_rumore:  # per l'ascolto "Tolto"
             info["rumore"] = prima - audio
+    info["bilancia"] = False
+    if imp.get("bilancia_lr", False):
+        diff = profilo_file.get("sbilanciamento_db") if profilo_file else None
+        if diff is None:
+            diff = bilancia.misura(audio, sr)
+        if bilancia.da_correggere(diff):
+            audio = bilancia.applica(audio, diff)
+            info["bilancia"] = True
+            info["bilanciato_db"] = diff
     if profilo_rif is not None and imp.get("eq_attivo", True) and imp["eq_quantita"] > 0:
         av("eq", 0)
         f, d, _, _ = eq_match.correzione(profilo_rif, profilo_file,
@@ -269,7 +280,7 @@ def elabora(audio, sr, profilo_rif, profilo_file, imp, avanzamento=None):
     av("volume", 0)
     # dopo stereo e calore il volume si rimisura (None), tranne se non sono stati usati
     cambiato = (info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
-                or info["deesser"])
+                or info["deesser"] or info["bilancia"])
     lufs_ora = profilo_file.get("lufs") if not cambiato else None
     if not imp.get("limiter", True):
         audio, vol = loudness.applica_senza_limiter(audio, sr, lufs_obiettivo(imp, profilo_rif),
@@ -328,7 +339,7 @@ def elabora_anteprima(pezzo, sr, profilo_rif, profilo_file, imp):
     restauro = {k: info[k] for k in ("clic", "rumore", "sibilanti") if k in info}
     lufs_brano = profilo_file.get("lufs")
     cambiato = (info["stereo"] or info["calore"] or info["restauro"] or info["ambienza"]
-                or info["deesser"])
+                or info["deesser"] or info["bilancia"])
     if cambiato and lufs_pezzo is not None and lufs_brano is not None:
         # restauro, stereo e calore cambiano un po' il volume: si stima sul pezzo di quanto
         dopo = loudness.misura_lufs(pezzo, sr)

@@ -222,6 +222,12 @@ def _lufs(audio, sr):
     return None if not np.isfinite(v) else float(v)
 
 
+def _sbilanciamento(audio, sr):
+    import bilancia
+    d = bilancia.misura(audio, sr)
+    return None if d is None else round(d, 2)
+
+
 def analizza(audio, sr, nome_brano=""):
     """Analizza l'audio (float32 [campioni, canali]) e restituisce il profilo."""
     audio = np.asarray(audio, dtype=np.float32)
@@ -260,6 +266,7 @@ def analizza(audio, sr, nome_brano=""):
         "rms_db": r(_db(rms ** 2)),
         "crest_db": r(_db(picco ** 2) - _db(rms ** 2)),
         "correlazione": r(_correlazione(sx, dx, validi), 3),
+        "sbilanciamento_db": _sbilanciamento(audio, sr),
         "tratti_tosati": tratti_tosati(audio),
         "bande_stereo": _larghezze(freq, pm, ps, sr),
         "frequenze": [round(float(f), 2) for f in centri],

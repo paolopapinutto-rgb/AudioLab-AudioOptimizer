@@ -305,6 +305,9 @@ def contenuto():
                            "(curva dei lati a mezza ottava) oppure <i>EQ lati</i>: un equalizzatore tutto "
                            "per i lati, che porta il loro spettro su quello del riferimento con il dettaglio "
                            "scelto per l'EQ e tiene conto di quello che l'EQ ha già corretto.",
+                           "<b>Bilancia sinistra e destra</b> (in cima alla scheda, spenta di default): misura i due "
+                           "canali e, se uno è più forte (capita con i vinili), li porta allo stesso livello "
+                           "con un guadagno fisso; sotto 0,2 dB o sopra 6 dB non tocca niente.",
                            "<b>Bassi in mono</b>: toglie i lati sotto i 120 Hz; bassi più compatti, utile "
                            "per club e vinile.",
                            "Le <b>barre</b> mostrano originale (grigio), risultato (azzurro) e riferimento "
