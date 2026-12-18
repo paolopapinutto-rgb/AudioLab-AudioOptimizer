@@ -443,7 +443,12 @@ def contenuto():
                "va su internet solo quando premi Aggiorna).",
                "<b>Chiedi di salvare il brano se non è stato salvato</b> (acceso di default): chiudendo il "
                "programma, o riavviandolo dopo un aggiornamento, se il brano aperto non è stato salvato con "
-               "le regolazioni attuali puoi scegliere <i>Salva…</i>, <i>Non salvare</i> o <i>Annulla</i>.")
+               "le regolazioni attuali puoi scegliere <i>Salva…</i>, <i>Non salvare</i> o <i>Annulla</i>.",
+               "<b>Aggiungi «_ottimizzato» al nome dei file salvati</b> (acceso di default): spento, i file "
+               "salvati (anche dalla Serie) tengono il nome dell'originale, ma mai sopra l'originale stesso.",
+               "<b>Togli «_ottimizzato» dai file già salvati…</b>: scegli una cartella (anche con le "
+               "sottocartelle), controlli l'anteprima «nome attuale → nome nuovo» e premi Rinomina. Cambia "
+               "solo il nome; se il nome nuovo è già preso quel file viene saltato. Si può annullare.")
     s.append(PageBreak())
 
     # --- 10 ---

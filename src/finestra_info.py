@@ -184,6 +184,19 @@ class FinestraInfo(QDialog):
         self.chk_chiedi = self._casella(
             "Chiedi di salvare il brano se non è stato salvato", "chiedi_salvare")
         lay.addWidget(self.chk_chiedi)
+        lay.addWidget(_label("Nomi dei file", "sezione"))
+        self.chk_suffisso = self._casella(
+            "Aggiungi «_ottimizzato» al nome dei file salvati", "aggiungi_suffisso")
+        self.chk_suffisso.setToolTip("Spenta, i file salvati tengono il nome dell'originale "
+                                     "(mai però sopra l'originale stesso)")
+        lay.addWidget(self.chk_suffisso)
+        btn_rinomina = QPushButton("Togli «_ottimizzato» dai file già salvati…")
+        btn_rinomina.setToolTip("Sceglie una cartella e toglie il testo dai nomi, con anteprima e annulla")
+        btn_rinomina.clicked.connect(self._apri_rinomina)
+        riga_r = QHBoxLayout()
+        riga_r.addWidget(btn_rinomina)
+        riga_r.addStretch(1)
+        lay.addLayout(riga_r)
 
         lay.addWidget(_separatore())
         btn_ripristina = QPushButton("Ripristina le regolazioni predefinite")
@@ -199,6 +212,11 @@ class FinestraInfo(QDialog):
         w = QWidget()
         w.setLayout(lay)
         return w
+
+    def _apri_rinomina(self):
+        from finestra_rinomina import FinestraRinomina
+        cartella = self.imp.cartella("salva") if hasattr(self.imp, "cartella") else ""
+        FinestraRinomina(self, cartella).exec()
 
     def _casella(self, testo, chiave):
         c = QCheckBox(testo)

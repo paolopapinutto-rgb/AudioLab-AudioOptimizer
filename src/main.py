@@ -41,7 +41,7 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.9"
+VERSIONE = "1.9.1"
 BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
 
 
@@ -1581,8 +1581,10 @@ class Finestra(QMainWindow):
             self.tab_serie.item(i, 1).setText("in attesa")
             self.tab_serie.item(i, 2).setText("")
         self._barra_serie(0, 0)
+        imp_serie = dict(self._impostazioni(),
+                         suffisso_nome=serie.SUFFISSO if self.imp.get("aggiungi_suffisso") else "")
         lavoro = LavoroSerie(list(self.file_serie), self.uscita_serie, self.profilo,
-                             self._impostazioni(), self.combo_formato_serie.currentData(),
+                             imp_serie, self.combo_formato_serie.currentData(),
                              lambda: self.ferma_serie)
         lavoro.setAutoDelete(False)
         lavoro.segnali.passo.connect(self._passo_serie)
@@ -2275,9 +2277,12 @@ class Finestra(QMainWindow):
         imp = self._impostazioni()
         tratta = (self.profilo is not None and imp["eq_quantita"] > 0) or \
             catena.lufs_obiettivo(imp, self.profilo) is not None
-        proposto = base + ("_ottimizzato" if tratta else "_protetto") + est
+        suffisso = ("_ottimizzato" if tratta else "_protetto") if self.imp.get("aggiungi_suffisso") else ""
+        proposto = base + suffisso + est
         if self.imp.cartella("salva"):
             proposto = os.path.join(self.imp.cartella("salva"), os.path.basename(proposto))
+        if os.path.abspath(proposto) == os.path.abspath(self.info["percorso"]):
+            proposto = base + "_ottimizzato" + est     # mai proporre di sovrascrivere l'originale
         percorso, _ = QFileDialog.getSaveFileName(
             self, "Salva come", proposto, "%s (*%s)" % (descr, est)
         )

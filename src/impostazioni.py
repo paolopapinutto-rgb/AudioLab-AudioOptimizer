@@ -13,6 +13,7 @@ PREDEFINITE = {
     "ricorda_cartelle": True,
     "controlla_aggiornamenti": False,
     "chiedi_salvare": True,          # alla chiusura, se il brano non è salvato
+    "aggiungi_suffisso": True,       # "_ottimizzato" nel nome dei file salvati
 }
 
 

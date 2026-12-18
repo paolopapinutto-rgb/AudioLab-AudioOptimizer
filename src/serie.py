@@ -21,13 +21,18 @@ def trova_file(cartella):
     return out
 
 
-def nome_uscita(percorso, cartella_uscita, formato):
+def nome_uscita(percorso, cartella_uscita, formato, suffisso=SUFFISSO):
+    """Nome del file elaborato. Senza suffisso si tiene il nome dell'originale, ma mai
+    sopra l'originale stesso: in quel caso il suffisso si aggiunge comunque."""
     base = os.path.splitext(os.path.basename(percorso))[0]
     est = audio_io.FORMATI[formato][1]
-    p = os.path.join(cartella_uscita, base + SUFFISSO + est)
+    p = os.path.join(cartella_uscita, base + suffisso + est)
+    if os.path.abspath(p) == os.path.abspath(percorso):
+        suffisso = SUFFISSO
+        p = os.path.join(cartella_uscita, base + suffisso + est)
     i = 2
     while os.path.exists(p):
-        p = os.path.join(cartella_uscita, "%s%s_%d%s" % (base, SUFFISSO, i, est))
+        p = os.path.join(cartella_uscita, "%s%s_%d%s" % (base, suffisso, i, est))
         i += 1
     return p
 
@@ -48,7 +53,7 @@ def elabora_uno(percorso, cartella_uscita, profilo, imp, formato=None, percento=
         av("lettura", 1)
     out, info = catena.elabora(audio, sr, profilo, p_file, imp, av)
     info["avvisi"] = controlli.avvisi(p_file, profilo)
-    uscita = nome_uscita(percorso, cartella_uscita, k)
+    uscita = nome_uscita(percorso, cartella_uscita, k, imp.get("suffisso_nome", SUFFISSO))
     if av:
         av("scrittura", 0)
     audio_io.scrivi(uscita, out, sr, k, percorso, av.fase("scrittura") if av else None)
