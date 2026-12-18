@@ -1,6 +1,6 @@
-# AudioLab - AudioOptimizer 1.0
+# AudioLab - AudioOptimizer 1.8.1
 
-Prima versione ufficiale. AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina al suo suono i file "piatti": equalizzazione, ampiezza stereo, calore e volume, con un limiter trasparente. Tutto funziona sul tuo computer, senza internet.
+AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina al suo suono i file "piatti": equalizzazione, ampiezza stereo, calore e volume, con un limiter trasparente. Tutto funziona sul tuo computer, senza internet.
 
 ## Scarica
 
@@ -9,6 +9,10 @@ Prima versione ufficiale. AudioOptimizer analizza un brano che suona bene (il **
 | Windows 10/11 (64 bit) | **AudioOptimizer_Windows.zip** |
 | Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.zip** |
 | Mac con chip M1, M2, M3, M4… (macOS 12.3 o più recente) | **AudioOptimizer_Mac_AppleSilicon.zip** |
+| Aggiornamento (chi ha già la base 2, Windows e Mac) | **AudioOptimizer_App.zip** |
+| Guida all'uso (PDF, con le immagini) | **Guida_AudioOptimizer.pdf** |
+
+Chi ha già AudioOptimizer installato può aggiornare con il pulsante **Aggiorna** in alto a destra.
 
 Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M…" = Apple Silicon, "Processore Intel…" = Intel.
 
@@ -23,13 +27,31 @@ Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M
 - **Ampiezza stereo:** lati verso il riferimento, precisione Bande o Fine, bassi in mono; il centro non viene toccato.
 - **Calore:** saturazione Nastro o Valvola, sovracampionata.
 - **Volume e limiter:** LUFS del riferimento o scelto, tetto true peak, clipper morbido + limiter con release adattivo, opzione **Non schiacciare**, indicatore del limiter; oppure uscita **senza limiter** (volume esatto in WAV 32 bit float).
+- **Restauro vinile:** de-click (con contatore dei clic), decrackle, anti-rumble e de-hiss; ascolto C del rumore tolto.
+- **Dividi:** divide la registrazione di una facciata in brani, con la forma d'onda per sistemare i tagli.
+- **De-esser** nella scheda EQ e **Ambienza** (riverbero leggero facoltativo).
+- **Preset** salvabili e regolazioni divise in schede.
+- **Collegamento con VinylRecord:** il pulsante «Apri in AudioOptimizer» di VinylRecord apre qui la registrazione già caricata.
 - **Ascolto A/B** di un estratto di 30 secondi (parte dal punto più forte), anche allo stesso volume.
 - **Interruttori** per accendere e spegnere ogni sezione.
 - **Controlli sul file:** avvisa se è già distorto, già schiacciato o uguale al riferimento.
 - **Serie:** elabora una cartella intera con le stesse impostazioni.
 - **Tutti i formati** in entrata e in uscita (WAV, AIFF, FLAC, MP3, M4A, OGG, OPUS), con i tag dell'originale.
 - **Aggiorna:** il pulsante in alto a destra scarica e installa le versioni nuove (pochi KB).
+- **Informazioni e Impostazioni:** tema, cartelle e regolazioni ricordate, controllo degli aggiornamenti, **guida PDF** apribile dal programma.
 - Tema chiaro o scuro automatico.
+
+## Novità dalla 1.0 alla 1.8.1
+
+- **1.1** finestra Informazioni e Impostazioni (tema, riapri riferimento, ricorda regolazioni e cartelle, controllo aggiornamenti)
+- **1.2** guida PDF in italiano con le immagini delle finestre, apribile da Informazioni
+- **1.3** restauro vinile: de-click, ascolto C «Rumore tolto», contatore dei clic; barra di avanzamento del salvataggio
+- **1.4** anti-rumble (passa-alto a 22 Hz) e decrackle; EQ separato sui lati
+- **1.5** de-hiss; preset salvabili
+- **1.6** Ambienza (riverbero leggero); regolazioni divise in schede; chiede se salvare il brano alla chiusura
+- **1.7** scheda **Dividi** (facciata divisa in brani); messaggio chiaro per App Translocation su Mac
+- **1.8** de-esser nella scheda EQ, ascolto C «Tolto»
+- **1.8.1** apre il file passato all'avvio (da VinylRecord «Apri in AudioOptimizer»)
 
 ## Licenza
 

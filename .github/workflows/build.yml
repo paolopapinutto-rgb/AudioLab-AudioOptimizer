@@ -135,7 +135,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip AudioOptimizer_App.zip
+        run: bash .github/scripts/pubblica_sviluppo.sh AudioOptimizer_Windows.zip AudioOptimizer_App.zip src/Guida_AudioOptimizer.pdf
 
   mac:
     name: Mac ${{ matrix.label }}
