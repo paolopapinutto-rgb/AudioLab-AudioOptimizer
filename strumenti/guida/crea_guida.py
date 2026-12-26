@@ -198,15 +198,22 @@ def contenuto():
                "La prima volta: tasto destro su AudioOptimizer.app → <i>Apri</i> → <i>Apri</i>.",
                "Se macOS dice che l'app «è danneggiata»: apri il Terminale, scrivi "
                "<font name='Fira-B'>xattr -dr com.apple.quarantine</font> seguito da uno spazio, trascina "
-               "nella finestra la cartella AudioOptimizer e premi Invio.")
+               "nella finestra la cartella AudioOptimizer e premi Invio.",
+               "Se all'avvio il programma dice che gira «in quarantena» (macOS lo fa partire da una "
+               "copia temporanea), premi <b>Togli la quarantena e riavvia</b>: fa la stessa cosa del "
+               "comando qui sopra, senza Terminale.")
     s.append(P("Aggiornare", "h2"))
     s.append(P("Il programma è diviso in due parti: la <b>base</b> (il programma vero e proprio con Python, "
                "Qt e FFmpeg, circa 100 MB) e l'<b>app</b> (il codice, pochi KB, nella cartella <i>app</i>). "
                "Gli aggiornamenti normali cambiano solo l'app:"))
-    s += punti("Premi <b>Aggiorna</b> in alto a destra: il programma controlla, scarica e installa la "
-               "versione nuova, poi ti propone di riavviare.",
-               "In alternativa scarica <b>AudioOptimizer_App.zip</b> ed estrailo dentro la cartella "
-               "AudioOptimizer, sostituendo la cartella <i>app</i>.",
+    s += punti("Premi <b>Aggiorna</b> in alto a destra: il programma controlla l'ultima release, scarica "
+               "e installa la versione nuova, poi ti propone di riavviare.",
+               "La versione nuova va nella cartella del tuo utente, dove si può sempre scrivere: sul Mac "
+               "<i>Libreria › Application Support › AudioOptimizer</i>, su Windows "
+               "<i>AppData\\Local\\AudioLab\\AudioOptimizer</i>. All'avvio si usa la versione più nuova "
+               "tra questa e quella installata con il pacchetto.",
+               "In alternativa scarica <b>AudioOptimizer_App.zip</b> ed estrailo in quella cartella "
+               "(o nella cartella AudioOptimizer), sostituendo la cartella <i>app</i>.",
                "Se un aggiornamento richiede una base più nuova, il programma te lo dice e ti indica il "
                "pacchetto completo da scaricare.")
     s.append(PageBreak())
@@ -493,6 +500,7 @@ def contenuto():
     s.append(tabella([
         ["Problema", "Cosa fare"],
         ["Mac: «l'app è danneggiata»", "Comando xattr nel Terminale (capitolo 2)."],
+        ["Mac: «gira in quarantena»", "Premi Togli la quarantena e riavvia (capitolo 2)."],
         ["In alto compare «copia interna»", "La cartella app non viene trovata: su Mac sposta la cartella "
                                             "AudioOptimizer col Finder e riavvia; su Windows controlla che "
                                             "app sia accanto all'exe."],

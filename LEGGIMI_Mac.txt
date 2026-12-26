@@ -23,6 +23,8 @@ Se macOS dice che l'app "è danneggiata" e non si può aprire
    poi uno spazio, trascina nella finestra la cartella AudioOptimizer e
    premi Invio.
 3. Riapri AudioOptimizer.app.
+Se all'avvio il programma dice che gira "in quarantena", basta premere
+"Togli la quarantena e riavvia".
 
 La cartella AudioOptimizer ha due parti:
 - la BASE: AudioOptimizer.app (Python, Qt, librerie, FFmpeg). Si scarica una
@@ -31,11 +33,15 @@ La cartella AudioOptimizer ha due parti:
   programma. Cambia a ogni aggiornamento e pesa pochi KB.
 
 Aggiornare (solo app):
-1. Scarica AudioOptimizer_App.zip dalla pagina "Versione di sviluppo":
-   https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/tag/sviluppo
-2. Chiudi AudioOptimizer.
-3. Estrai lo zip e sostituisci la cartella "app" dentro la cartella
-   AudioOptimizer con quella nuova.
+Premi "Aggiorna" in alto a destra nel programma: scarica e installa la
+versione nuova nella cartella del tuo utente
+(Libreria > Application Support > AudioOptimizer > app), dove si può
+sempre scrivere, poi propone di riavviare.
+A mano: scarica AudioOptimizer_App.zip dall'ultima release
+   https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest
+chiudi AudioOptimizer, estrai lo zip e sostituisci la cartella "app" in
+quella cartella (o accanto ad AudioOptimizer.app).
+All'avvio si usa la versione più nuova tra le due.
 
 In alto a destra nel programma vedi "versione ... · base ...". Se compare
 "copia interna", la cartella "app" non viene trovata (vedi il punto 2

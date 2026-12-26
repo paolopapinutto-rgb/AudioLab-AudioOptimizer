@@ -17,7 +17,7 @@ permissions:
 
 env:
   # moduli del programma (cartella src): vanno anche dentro la base come copia interna
-  MODULI_APP: main audio_io analisi eq_match grafico tema catena loudness ascolto stereo calore serie aggiorna controlli declick dividi decrackle dehiss rumble preset ambienza deesser bilancia rinomina finestra_rinomina impostazioni finestra_info
+  MODULI_APP: main audio_io analisi eq_match grafico tema catena loudness ascolto stereo calore serie aggiorna controlli declick dividi decrackle dehiss rumble preset ambienza deesser bilancia rinomina finestra_rinomina quarantena impostazioni finestra_info
   # parti di Qt e librerie che il programma non usa (ffmpeg è incluso a parte)
   ESCLUSI: >-
     imageio_ffmpeg PySide6.QtNetwork PySide6.QtQml PySide6.QtQuick PySide6.QtQuickWidgets
@@ -69,6 +69,13 @@ jobs:
 
       - name: Test su Windows
         run: python -m pytest tests -q -rs -s
+
+      - name: Versione della copia interna nella base
+        shell: bash
+        run: |
+          v=$(grep -m1 '^VERSIONE = ' src/main.py | cut -d'"' -f2)
+          sed -i.bak "s/^VERSIONE_INTERNA = None/VERSIONE_INTERNA = \"$v\"/" base/avvio.py && rm base/avvio.py.bak
+          grep -m1 '^VERSIONE_INTERNA' base/avvio.py
 
       # base: exe di avvio con Python, Qt, librerie, FFmpeg e una copia interna del programma
       - name: Crea la base (cartella)
@@ -200,6 +207,13 @@ jobs:
         run: python -m pytest tests -q -rs -s
         env:
           QT_QPA_PLATFORM: offscreen
+
+      - name: Versione della copia interna nella base
+        shell: bash
+        run: |
+          v=$(grep -m1 '^VERSIONE = ' src/main.py | cut -d'"' -f2)
+          sed -i.bak "s/^VERSIONE_INTERNA = None/VERSIONE_INTERNA = \"$v\"/" base/avvio.py && rm base/avvio.py.bak
+          grep -m1 '^VERSIONE_INTERNA' base/avvio.py
 
       - name: Crea la base (AudioOptimizer.app)
         run: |

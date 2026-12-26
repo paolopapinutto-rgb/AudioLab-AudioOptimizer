@@ -1,8 +1,10 @@
-"""Aggiornamento dell'app dalla pagina "Versione di sviluppo" su GitHub.
+"""Aggiornamento dell'app dall'ultima release ufficiale su GitHub.
 
-Si controlla solo quando l'utente preme "Aggiorna". Se c'è una versione più
-nuova compatibile con la base installata, si scarica AudioOptimizer_App.zip
-e si sostituisce la cartella `app` (quella vecchia resta come `app_precedente`).
+Si controlla quando l'utente preme "Aggiorna" (o all'avvio, se lo vuole). Se c'è
+una versione più nuova compatibile con la base installata, si scarica
+AudioOptimizer_App.zip e si sostituisce la cartella `app` nella cartella
+dell'utente (quella vecchia resta come `app_precedente`). Lì si può sempre
+scrivere, anche se macOS fa girare l'app «in quarantena».
 """
 
 import json
@@ -14,9 +16,8 @@ import tempfile
 import urllib.request
 import zipfile
 
-URL_API = ("https://api.github.com/repos/paolopapinutto-rgb/AudioLab-AudioOptimizer/"
-           "releases/tags/sviluppo")
-URL_PAGINA = "https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/tag/sviluppo"
+URL_API = "https://api.github.com/repos/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest"
+URL_PAGINA = "https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest"
 NOME_ZIP = "AudioOptimizer_App.zip"
 
 
@@ -38,6 +39,27 @@ def cartella_programma():
         if parti[i].endswith(".app") and parti[i + 1:i + 3] == ["Contents", "MacOS"]:
             return os.sep.join(parti[:i]) or os.sep
     return os.path.dirname(exe)
+
+
+def cartella_installazione():
+    """Dove si installano gli aggiornamenti (la cartella `app` dentro): la cartella dei dati
+    di AudioOptimizer nell'utente, la stessa che la base 3 guarda all'avvio.
+    None se il programma gira dal codice sorgente."""
+    if not getattr(sys, "frozen", False):
+        return None
+    if sys.platform == "darwin":
+        base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    elif os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        base = os.path.join(base, "AudioLab")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    cartella = os.path.join(base, "AudioOptimizer")
+    try:
+        os.makedirs(cartella, exist_ok=True)
+    except OSError:
+        pass
+    return cartella
 
 
 def traslocata(cartella):
@@ -100,7 +122,15 @@ def leggi_note(testo):
 def controlla():
     """Restituisce dict(versione, base_minima, url_zip)."""
     dati = json.loads(_scarica(URL_API).decode("utf-8"))
-    versione, base = leggi_note(dati.get("body", ""))
+    try:
+        versione, base = leggi_note(dati.get("body", ""))
+    except ErroreAggiornamento:
+        # note senza la riga della base: versione dal nome della release, base da controllare
+        # dopo aver scaricato lo zip (lo fa installa_zip)
+        tag = str(dati.get("tag_name", "")).lstrip("vV")
+        if not re.match(r"^\d+(\.\d+)*$", tag):
+            raise
+        versione, base = tag, 0
     url = None
     for a in dati.get("assets", []):
         if a.get("name") == NOME_ZIP:
@@ -119,6 +149,15 @@ def _versione_nello_zip(z):
     return m.group(1) if m else "?"
 
 
+def _base_nello_zip(z):
+    try:
+        testo = z.read("app/main.py").decode("utf-8")
+    except KeyError:
+        return 0
+    m = re.search(r"^BASE_MINIMA\s*=\s*(\d+)", testo, re.M)
+    return int(m.group(1)) if m else 0
+
+
 def installa_zip(percorso_zip, cartella):
     """Estrae lo zip (che contiene la cartella app/) dentro `cartella`. Restituisce la versione."""
     problema = problema_cartella(cartella)
@@ -126,6 +165,11 @@ def installa_zip(percorso_zip, cartella):
         raise ErroreAggiornamento(problema)
     with zipfile.ZipFile(percorso_zip) as z:
         versione = _versione_nello_zip(z)
+        richiesta = _base_nello_zip(z)
+        base = int(os.environ.get("AUDIOOPTIMIZER_BASE", "0") or 0)
+        if base and richiesta > base:
+            raise ErroreAggiornamento("La versione %s richiede la base %d (hai la base %d): scarica il "
+                                      "pacchetto completo da\n%s" % (versione, richiesta, base, URL_PAGINA))
         for nome in z.namelist():
             n = nome.replace("\\", "/")
             if n.startswith("/") or ".." in n.split("/") or not n.startswith("app/"):

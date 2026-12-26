@@ -72,3 +72,42 @@ def test_problema_cartella(tmp_path):
     assert "App Translocation" in testo and "xattr -dr com.apple.quarantine" in testo
     assert aggiorna.traslocata("/private/var/folders/x/T/AppTranslocation/5003/d")
     assert not aggiorna.traslocata("/Applications/AudioOptimizer")
+
+
+def test_note_della_release_ufficiale(monkeypatch):
+    import json
+    corpo = "# AudioLab - AudioOptimizer 2.0\n\n...\n---\nPer il pulsante Aggiorna: **App 2.0**, richiede **base 3**.\n"
+    dati = {"body": corpo, "tag_name": "v2.0",
+            "assets": [{"name": "AudioOptimizer_App.zip", "browser_download_url": "https://x/a.zip"}]}
+    monkeypatch.setattr(aggiorna, "_scarica", lambda url: json.dumps(dati).encode())
+    info = aggiorna.controlla()
+    assert (info["versione"], info["base_minima"]) == ("2.0", 3)
+    # note senza la riga: versione dal nome della release
+    dati["body"] = "# AudioLab - AudioOptimizer 2.1"
+    dati["tag_name"] = "v2.1"
+    assert aggiorna.controlla()["versione"] == "2.1"
+
+
+def test_zip_che_chiede_una_base_piu_nuova(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUDIOOPTIMIZER_BASE", "3")
+    z = tmp_path / "a.zip"
+    with zipfile.ZipFile(z, "w") as zz:
+        zz.writestr("app/main.py", 'VERSIONE = "3.0"\nBASE_MINIMA = 4\n')
+    prog = tmp_path / "P"
+    prog.mkdir()
+    with pytest.raises(aggiorna.ErroreAggiornamento, match="base 4"):
+        aggiorna.installa_zip(str(z), str(prog))
+    assert not (prog / "app").exists()
+
+
+def test_quarantena():
+    import quarantena
+    p = "/private/var/folders/ab/T/AppTranslocation/1234/d/AudioOptimizer.app/Contents/MacOS/AudioOptimizer"
+    assert quarantena.in_quarantena(p) == (sys.platform == "darwin")
+    assert not quarantena.in_quarantena("/Applications/AudioOptimizer/AudioOptimizer.app/Contents/MacOS/x")
+    assert quarantena._pacchetto(p).endswith("/d/AudioOptimizer.app")
+    assert quarantena.cartella_da_liberare("/Applications/AudioOptimizer/AudioOptimizer.app") == \
+        "/Applications/AudioOptimizer"
+    assert quarantena.cartella_da_liberare("/Applications/AudioOptimizer.app") == "/Applications/AudioOptimizer.app"
+    if sys.platform != "darwin":
+        assert quarantena.posizione_vera() is None

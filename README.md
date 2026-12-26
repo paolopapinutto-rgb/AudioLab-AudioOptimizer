@@ -100,8 +100,9 @@ Versione 1.0 pubblicata; lo sviluppo continua. Si procede un passo alla volta, c
 - 1.8.1 - apre il file passato all'avvio (da VinylRecord «Apri in AudioOptimizer»)
 - 1.9 - «Bilancia sinistra e destra» nella scheda Stereo: i due canali allo stesso livello
 - 1.9.1 - Impostazioni: «_ottimizzato» nel nome facoltativo e «Togli _ottimizzato dai file già salvati» (anteprima, rinomina, annulla)
+- 2.0 - base 3: Aggiorna installa nella cartella dell'utente (funziona anche con il Mac «in quarantena»), pulsante per togliere la quarantena, solo release ufficiali
 
-Versione ufficiale: [pagina delle release](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Versione di sviluppo (ultima compilata): [Windows](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Windows.zip) · [Mac Intel](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/download/sviluppo/AudioOptimizer_Mac_Intel.zip)
+Scarica: [ultima release ufficiale](https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest). Dalla 2.0 ogni versione compilata esce direttamente come release ufficiale.
 
 ## Licenza
 

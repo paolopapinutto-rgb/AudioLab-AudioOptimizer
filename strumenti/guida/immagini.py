@@ -187,7 +187,7 @@ def passo5():
     f.onda.update()
     f._abilita_dividi()
     salva(f, "dividi.png")
-    d = finestra_info.FinestraInfo(f, main.VERSIONE, "2", f.imp,
+    d = finestra_info.FinestraInfo(f, main.VERSIONE, "3", f.imp,
                                    os.path.join(SRC, "icona_256.png"))
     d.resize(600, 640)
     d.show()

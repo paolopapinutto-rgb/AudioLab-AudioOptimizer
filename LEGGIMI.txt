@@ -10,11 +10,14 @@ La cartella del programma ha due parti:
   aggiornamento e pesa pochi KB.
 
 Aggiornare (solo app):
-1. Scarica AudioOptimizer_App.zip dalla pagina "Versione di sviluppo":
-   https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/tag/sviluppo
-2. Chiudi AudioOptimizer.
-3. Estrai lo zip dentro questa cartella (quella con AudioOptimizer.exe),
-   sostituendo i file della cartella "app".
+Premi "Aggiorna" in alto a destra nel programma: scarica e installa la
+versione nuova nella cartella del tuo utente
+(%LOCALAPPDATA%\AudioLab\AudioOptimizer\app), poi propone di riavviare.
+A mano: scarica AudioOptimizer_App.zip dall'ultima release
+   https://github.com/paolopapinutto-rgb/AudioLab-AudioOptimizer/releases/latest
+chiudi AudioOptimizer ed estrai lo zip in quella cartella (o dentro questa,
+quella con AudioOptimizer.exe), sostituendo la cartella "app".
+All'avvio si usa la versione più nuova tra le due.
 
 In alto a destra nel programma vedi "versione ... · base ...". Se un
 aggiornamento richiede una base più nuova, il programma te lo dice e ti

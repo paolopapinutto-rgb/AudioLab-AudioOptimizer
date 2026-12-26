@@ -30,6 +30,7 @@ import declick  # noqa: E402
 import deesser  # noqa: E402
 import dividi  # noqa: E402
 import preset  # noqa: E402
+import quarantena  # noqa: E402
 import loudness  # noqa: E402
 import serie  # noqa: E402
 import stereo  # noqa: E402
@@ -41,8 +42,8 @@ from grafico import (BarreConfronto, BarreStereo, FormaOnda, GraficoCorrezione, 
                      Interruttore)
 
 NOME_APP = "AudioLab - AudioOptimizer"
-VERSIONE = "1.9.1"
-BASE_MINIMA = 2  # versione minima della base (exe) necessaria a questo codice
+VERSIONE = "2.0"
+BASE_MINIMA = 3  # versione minima della base (exe) necessaria a questo codice
 
 
 class _Segnali(QObject):
@@ -866,7 +867,7 @@ class Finestra(QMainWindow):
             QMessageBox.information(self, NOME_APP, "Hai già l'ultima versione (%s)." % VERSIONE)
             return
         base = int(os.environ.get("AUDIOOPTIMIZER_BASE", "0") or 0)
-        cartella = aggiorna.cartella_programma()
+        cartella = aggiorna.cartella_installazione()
         if cartella is None:
             QMessageBox.information(self, NOME_APP, "È disponibile la versione %s.\n"
                                     "Stai usando il programma dal codice sorgente: "
@@ -1069,8 +1070,36 @@ class Finestra(QMainWindow):
                     self._libero("Riaperto l'ultimo riferimento: %s" % (self.profilo.get("brano") or "profilo"))
                 except Exception:
                     self.profilo = None
-        if self.imp.get("controlla_aggiornamenti") and aggiorna.cartella_programma():
+        if quarantena.in_quarantena():
+            QTimer.singleShot(1200, self._chiedi_quarantena)
+        if self.imp.get("controlla_aggiornamenti") and aggiorna.cartella_installazione():
             QTimer.singleShot(2500, self._controllo_silenzioso)
+
+    def _chiedi_quarantena(self):
+        """Mac: l'app gira da una copia temporanea (quarantena). Si offre di sistemarla."""
+        vera = quarantena.posizione_vera()
+        box = QMessageBox(self)
+        box.setWindowTitle(NOME_APP)
+        box.setIcon(QMessageBox.Information)
+        box.setText("macOS sta facendo girare AudioOptimizer «in quarantena», da una copia "
+                    "temporanea: succede alle app scaricate da internet.")
+        if vera:
+            box.setInformativeText("Posso togliere la quarantena dalla cartella\n%s\ne riaprire il "
+                                   "programma da lì. Gli aggiornamenti funzionano comunque."
+                                   % quarantena.cartella_da_liberare(vera))
+            b_si = box.addButton("Togli la quarantena e riavvia", QMessageBox.AcceptRole)
+            box.addButton("Più tardi", QMessageBox.RejectRole)
+            box.setDefaultButton(b_si)
+            box.exec()
+            if box.clickedButton() is b_si:
+                if quarantena.libera_e_riavvia(vera):
+                    self.close()
+                else:
+                    QMessageBox.warning(self, NOME_APP, "Non sono riuscito a togliere la quarantena.\n\n"
+                                        + quarantena.ISTRUZIONI)
+        else:
+            box.setInformativeText(quarantena.ISTRUZIONI)
+            box.exec()
 
     def _controllo_silenzioso(self):
         lavoro = Lavoro(aggiorna.controlla)

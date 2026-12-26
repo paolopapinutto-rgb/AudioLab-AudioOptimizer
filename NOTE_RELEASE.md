@@ -1,4 +1,4 @@
-# AudioLab - AudioOptimizer 1.9
+# AudioLab - AudioOptimizer 2.0
 
 AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina al suo suono i file "piatti": equalizzazione, ampiezza stereo, calore e volume, con un limiter trasparente. Tutto funziona sul tuo computer, senza internet.
 
@@ -9,10 +9,10 @@ AudioOptimizer analizza un brano che suona bene (il **riferimento**) e avvicina 
 | Windows 10/11 (64 bit) | **AudioOptimizer_Setup.exe** (installatore) oppure AudioOptimizer_Windows.zip |
 | Mac Intel (macOS 11 o più recente) | **AudioOptimizer_Mac_Intel.dmg** oppure AudioOptimizer_Mac_Intel.zip |
 | Mac con chip M1, M2, M3, M4… (macOS 12.3 o più recente) | **AudioOptimizer_Mac_AppleSilicon.dmg** oppure AudioOptimizer_Mac_AppleSilicon.zip |
-| Aggiornamento (chi ha già la base 2, Windows e Mac) | **AudioOptimizer_App.zip** |
+| Aggiornamento (chi ha già la base 3, Windows e Mac) | **AudioOptimizer_App.zip** |
 | Guida all'uso (PDF, con le immagini) | **Guida_AudioOptimizer.pdf** |
 
-Chi ha già AudioOptimizer installato può aggiornare con il pulsante **Aggiorna** in alto a destra.
+**Chi ha la 1.9.1 o una versione precedente deve scaricare una volta il programma completo** (la 2.0 ha una base nuova, la base 3). Da lì in poi si aggiorna con il pulsante **Aggiorna** in alto a destra.
 
 Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M…" = Apple Silicon, "Processore Intel…" = Intel.
 
@@ -40,6 +40,14 @@ Per sapere che Mac hai: menu Apple → Informazioni su questo Mac. "Chip Apple M
 - **Aggiorna:** il pulsante in alto a destra scarica e installa le versioni nuove (pochi KB).
 - **Informazioni e Impostazioni:** tema, cartelle e regolazioni ricordate, controllo degli aggiornamenti, **guida PDF** apribile dal programma.
 - Tema chiaro o scuro automatico.
+
+## Novità della 2.0
+
+- **Aggiorna funziona sempre, anche sul Mac:** gli aggiornamenti si installano nella cartella del tuo utente (Mac: Libreria › Application Support › AudioOptimizer; Windows: AppData\Local\AudioLab\AudioOptimizer), dove si può sempre scrivere. Non serve più che la cartella del programma sia scrivibile, e sul Mac non dà più errore quando l'app gira «in quarantena».
+- **Quarantena del Mac:** se macOS fa girare l'app da una copia temporanea (App Translocation), all'avvio il programma lo dice e offre il pulsante **Togli la quarantena e riavvia**, senza usare il Terminale.
+- **Base 3:** all'avvio si usa sempre la versione più nuova tra quella installata con il pacchetto e quella scaricata con Aggiorna.
+- **Release ufficiali:** ogni versione esce direttamente come release ufficiale, con tutti i file; la pagina «Versione di sviluppo» non viene più aggiornata.
+- Dalla 1.9.1: «_ottimizzato» nel nome dei file è facoltativo, e in Impostazioni c'è «Togli _ottimizzato dai file già salvati» (con anteprima e annulla).
 
 ## Novità della 1.9
 

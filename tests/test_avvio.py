@@ -11,15 +11,19 @@ SRC = os.path.join(RADICE, "src")
 BASE = os.path.join(RADICE, "base")
 
 
-def _avvia(cartella_programma, tmp_path):
-    """Esegue avvio.py come se l'exe fosse in `cartella_programma`."""
+def _avvia(cartella_programma, tmp_path, utente=None, interna=None):
+    """Esegue avvio.py come se l'exe fosse in `cartella_programma` (cartella dell'utente
+    finta in `utente`; `interna`: versione della copia interna scritta dalla compilazione)."""
     risultato = str(tmp_path / "versione.txt")
+    utente = utente or str(tmp_path / "utente_vuoto")
     codice = (
         "import sys; sys.path[:0] = [%r, %r]\n"
         "import avvio\n"
         "avvio._cartella_programma = lambda: %r\n"
+        "avvio.cartella_utente = lambda: %r\n"
+        "avvio.VERSIONE_INTERNA = %r\n"
         "sys.argv = ['avvio', '--versione', %r]\n"
-        "avvio.avvia()\n" % (BASE, SRC, cartella_programma, risultato)
+        "avvio.avvia()\n" % (BASE, SRC, cartella_programma, utente, interna, risultato)
     )
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     r = subprocess.run([sys.executable, "-c", codice], capture_output=True, text=True,
@@ -29,8 +33,8 @@ def _avvia(cartella_programma, tmp_path):
         return dict(riga.split(" ", 1) for riga in f.read().strip().splitlines())
 
 
-def _app(tmp_path, modifica=None):
-    prog = tmp_path / "programma"
+def _app(tmp_path, modifica=None, nome="programma"):
+    prog = tmp_path / nome
     app = prog / "app"
     app.mkdir(parents=True)
     for n in os.listdir(SRC):
@@ -71,3 +75,33 @@ def test_app_rovinata(tmp_path):
     v = _avvia(prog, tmp_path)
     assert v["origine"] == "interna"
     assert "modulo_che_non_esiste" in v["avviso"]
+
+
+def _con_versione(v):
+    import re
+    return lambda t: re.sub(r'^VERSIONE = "[^"]*"', 'VERSIONE = "%s"' % v, t, flags=re.M)
+
+
+def test_cartella_utente_piu_nuova(tmp_path):
+    prog = _app(tmp_path, _con_versione("1.9.1"))
+    utente = _app(tmp_path, _con_versione("2.0.1"), nome="utente")
+    v = _avvia(prog, tmp_path, utente=utente)
+    assert v["origine"] == "cartella utente" and v["app"] == "2.0.1"
+
+
+def test_vince_la_versione_piu_nuova(tmp_path):
+    prog = _app(tmp_path, _con_versione("2.1"))
+    utente = _app(tmp_path, _con_versione("2.0.1"), nome="utente")
+    v = _avvia(prog, tmp_path, utente=utente)
+    assert v["origine"] == "cartella app" and v["app"] == "2.1"
+    # a parità vince la cartella dell'utente
+    utente2 = _app(tmp_path, _con_versione("2.1"), nome="utente2")
+    assert _avvia(prog, tmp_path, utente=utente2)["origine"] == "cartella utente"
+
+
+def test_pacchetto_installato_piu_nuovo_dell_aggiornamento(tmp_path):
+    utente = _app(tmp_path, _con_versione("2.0"), nome="utente")
+    v = _avvia(str(tmp_path / "niente"), tmp_path, utente=utente, interna="2.2")
+    assert v["origine"] == "interna"
+    v = _avvia(str(tmp_path / "niente"), tmp_path, utente=utente, interna="1.9")
+    assert v["origine"] == "cartella utente"
